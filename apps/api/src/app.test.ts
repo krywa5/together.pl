@@ -1,0 +1,783 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createApp } from './app.js';
+import type { EmailMessage, EmailService } from './services/email.js';
+import { createInMemoryD1 } from './test/inMemoryD1.js';
+import type { Env } from './types.js';
+
+class MockEmailService implements EmailService {
+  public readonly sent: EmailMessage[] = [];
+
+  async send(message: EmailMessage): Promise<void> {
+    this.sent.push(message);
+  }
+}
+
+describe('together.pl API integration tests', () => {
+  let db: D1Database;
+  let emailService: MockEmailService;
+  let env: Env;
+  let app: ReturnType<typeof createApp>;
+
+  beforeEach(() => {
+    db = createInMemoryD1();
+    emailService = new MockEmailService();
+    env = {
+      DB: db,
+      JWT_SECRET: 'test-jwt-secret-key-for-vitest-123456',
+      APP_URL: 'http://localhost:5173',
+      EMAIL_PROVIDER: 'dev',
+    };
+    app = createApp({ emailService, awaitNotifications: true });
+  });
+
+  async function apiRequest(
+    path: string,
+    init: RequestInit & { token?: string } = {},
+  ) {
+    const headers = new Headers(init.headers);
+    if (init.body && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+    if (init.token) {
+      headers.set('Authorization', `Bearer ${init.token}`);
+    }
+    return app.request(path, { ...init, headers }, env);
+  }
+
+  async function registerUser(
+    email: string,
+    firstName: string,
+    password = 'Password123!',
+    extra: {
+      lastName?: string;
+      nickname?: string | null;
+      displayNameMode?:
+        | 'FIRST_NAME'
+        | 'FULL_NAME'
+        | 'NICKNAME'
+        | 'FIRST_NAME_AND_NICKNAME';
+    } = {},
+  ) {
+    const res = await apiRequest('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        email,
+        password,
+        firstName,
+        lastName: extra.lastName ?? 'Testowy',
+        nickname: extra.nickname ?? null,
+        displayNameMode: extra.displayNameMode ?? 'FIRST_NAME',
+      }),
+    });
+    expect(res.status).toBe(201);
+    return (await res.json()) as {
+      token: string;
+      user: {
+        id: string;
+        email: string;
+        firstName: string;
+        lastName: string;
+        nickname: string | null;
+        displayNameMode: string;
+        displayName: string;
+        avatarUrl: string | null;
+      };
+    };
+  }
+
+  it('serves health check and OpenAPI 3.1 spec for future mobile clients', async () => {
+    const health = await apiRequest('/api/v1/health');
+    expect(health.status).toBe(200);
+
+    const doc = await apiRequest('/api/v1/doc');
+    expect(doc.status).toBe(200);
+    const spec = (await doc.json()) as { openapi: string; paths: Record<string, unknown> };
+    expect(spec.openapi).toBe('3.1.0');
+    expect(spec.paths['/api/v1/meetings']).toBeDefined();
+    expect(spec.paths['/api/v1/users/me/settings']).toBeDefined();
+  });
+
+  it('requires authentication to create or respond to meetings', async () => {
+    const createRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: 'Spacer w parku',
+        mode: 'NOW',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Park Saski',
+      }),
+    });
+    expect(createRes.status).toBe(401);
+
+    const respondRes = await apiRequest('/api/v1/meetings/some-id/respond', {
+      method: 'POST',
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    expect(respondRes.status).toBe(401);
+  });
+
+  it('registers, logs in, and updates notification radius settings (0-100 km)', async () => {
+    const { token } = await registerUser('anna@together.pl', 'Anna');
+
+    const dup = await apiRequest('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: 'anna@together.pl',
+        password: 'Password123!',
+        firstName: 'Anna',
+        lastName: 'Nowak',
+      }),
+    });
+    expect(dup.status).toBe(409);
+
+    const invalidRadius = await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token,
+      body: JSON.stringify({
+        notificationsEnabled: true,
+        notificationRadiusKm: 150,
+        homeLat: 52.2297,
+        homeLng: 21.0122,
+        homeLocationLabel: 'Warszawa',
+      }),
+    });
+    expect(invalidRadius.status).toBe(400);
+
+    const updatedRes = await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token,
+      body: JSON.stringify({
+        notificationsEnabled: true,
+        notificationRadiusKm: 0,
+        homeLat: 52.2297,
+        homeLng: 21.0122,
+        homeLocationLabel: 'Warszawa Centrum',
+      }),
+    });
+    expect(updatedRes.status).toBe(200);
+    const updated = (await updatedRes.json()) as {
+      notificationRadiusKm: number;
+      homeLocationLabel: string;
+    };
+    expect(updated.notificationRadiusKm).toBe(0);
+    expect(updated.homeLocationLabel).toBe('Warszawa Centrum');
+  });
+
+  it('notifies nearby users (including 1m neighbor at 0km) and notifies creator on accept', async () => {
+    const creator = await registerUser('adam@together.pl', 'Adam');
+    const neighbor1m = await registerUser('kasia@together.pl', 'Kasia');
+    const nearbyUser = await registerUser('marek@together.pl', 'Marek');
+    const farUser = await registerUser('ola@together.pl', 'Ola');
+    const mutedUser = await registerUser('piotr@together.pl', 'Piotr');
+
+    // Kasia is 1 meter away with radius 0 km -> MUST be notified!
+    await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token: neighbor1m.token,
+      body: JSON.stringify({
+        notificationsEnabled: true,
+        notificationRadiusKm: 0,
+        homeLat: 52.215109,
+        homeLng: 21.0352,
+        homeLocationLabel: 'Łazienki',
+      }),
+    });
+
+    // Marek is ~2.3 km away with radius 5 km -> MUST be notified!
+    await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token: nearbyUser.token,
+      body: JSON.stringify({
+        notificationsEnabled: true,
+        notificationRadiusKm: 5,
+        homeLat: 52.2297,
+        homeLng: 21.0122,
+        homeLocationLabel: 'Śródmieście',
+      }),
+    });
+
+    // Ola is ~2.3 km away but has radius 1 km -> should NOT be notified
+    await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token: farUser.token,
+      body: JSON.stringify({
+        notificationsEnabled: true,
+        notificationRadiusKm: 1,
+        homeLat: 52.2297,
+        homeLng: 21.0122,
+        homeLocationLabel: 'Śródmieście',
+      }),
+    });
+
+    // Piotr is right next door but disabled notifications -> should NOT be notified
+    await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token: mutedUser.token,
+      body: JSON.stringify({
+        notificationsEnabled: false,
+        notificationRadiusKm: 100,
+        homeLat: 52.2151,
+        homeLng: 21.0352,
+        homeLocationLabel: 'Łazienki',
+      }),
+    });
+
+    // Adam creates a meeting at Łazienki Park with maxParticipants = 1
+    const createRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Szybki spacer po Łazienkach',
+        description: 'Jestem przy wejściu od Belwederskiej, chętnie pogadam!',
+        mode: 'NOW',
+        lat: 52.2151,
+        lng: 21.0352,
+        locationName: 'Park Łazienkowski, Warszawa',
+        maxParticipants: 1,
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const meeting = (await createRes.json()) as { id: string; status: string };
+    expect(meeting.status).toBe('OPEN');
+
+    // Verify nearby emails: Kasia (1m, 0km) & Marek (2.3km, 5km) only
+    const nearbyEmails = emailService.sent.filter((e) => e.kind === 'NEARBY_MEETING');
+    expect(nearbyEmails.map((e) => e.to).sort()).toEqual([
+      'kasia@together.pl',
+      'marek@together.pl',
+    ]);
+
+    // Marek rejects -> hidden from his list, no email to creator
+    const rejectRes = await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: nearbyUser.token,
+      body: JSON.stringify({ decision: 'REJECTED' }),
+    });
+    expect(rejectRes.status).toBe(200);
+    expect(
+      emailService.sent.filter((e) => e.kind === 'PARTICIPANT_JOINED'),
+    ).toHaveLength(0);
+
+    const listForMarek = await apiRequest('/api/v1/meetings', {
+      token: nearbyUser.token,
+    });
+    const listData = (await listForMarek.json()) as { meetings: Array<{ id: string }> };
+    expect(listData.meetings.find((m) => m.id === meeting.id)).toBeUndefined();
+
+    // Kasia accepts -> joins immediately, meeting becomes FULL, Adam receives email
+    const acceptRes = await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: neighbor1m.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    expect(acceptRes.status).toBe(200);
+    const afterAccept = (await acceptRes.json()) as {
+      status: string;
+      acceptedCount: number;
+      myDecision: string;
+    };
+    expect(afterAccept.status).toBe('FULL');
+    expect(afterAccept.acceptedCount).toBe(1);
+    expect(afterAccept.myDecision).toBe('ACCEPTED');
+
+    const joinEmails = emailService.sent.filter((e) => e.kind === 'PARTICIPANT_JOINED');
+    expect(joinEmails).toHaveLength(1);
+    expect(joinEmails[0]?.to).toBe('adam@together.pl');
+    expect(joinEmails[0]?.subject).toContain('Kasia');
+
+    // Ola tries to accept a full meeting -> 409 Conflict
+    const fullRes = await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: farUser.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    expect(fullRes.status).toBe(409);
+  });
+
+  it('allows only creator to edit a meeting, validates capacity, reopens FULL meetings, and emails participants', async () => {
+    const creator = await registerUser('creator@together.pl', 'Tomek');
+    const participant = await registerUser('guest@together.pl', 'Ania');
+    const secondGuest = await registerUser('guest2@together.pl', 'Bartek');
+
+    const createRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Kawa na mieście',
+        description: 'Spotkajmy się na kawę.',
+        mode: 'NOW',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Kawiarnia Centrum',
+        maxParticipants: 1,
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()) as { id: string };
+
+    // Ania joins -> meeting becomes FULL (1/1)
+    const joinRes = await apiRequest(`/api/v1/meetings/${created.id}/respond`, {
+      method: 'POST',
+      token: participant.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    expect(joinRes.status).toBe(200);
+
+    // Non-creator tries to edit -> 403 Forbidden
+    const forbiddenRes = await apiRequest(`/api/v1/meetings/${created.id}`, {
+      method: 'PATCH',
+      token: participant.token,
+      body: JSON.stringify({
+        title: 'Próba przejęcia',
+        description: '',
+        mode: 'NOW',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Inne miejsce',
+        maxParticipants: 2,
+      }),
+    });
+    expect(forbiddenRes.status).toBe(403);
+
+    // Creator edits details and raises maxParticipants from 1 to 2 -> status reopens to OPEN
+    const scheduledIso = new Date(Date.now() + 3_600_000).toISOString();
+    const editRes = await apiRequest(`/api/v1/meetings/${created.id}`, {
+      method: 'PATCH',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Kawa i spacer nad Wisłą',
+        description: 'Przenosimy się nad bulwary!',
+        mode: 'SCHEDULED',
+        startsAt: scheduledIso,
+        lat: 52.24,
+        lng: 21.03,
+        locationName: 'Bulwary Wiślane',
+        maxParticipants: 2,
+      }),
+    });
+    expect(editRes.status).toBe(200);
+    const edited = (await editRes.json()) as {
+      title: string;
+      locationName: string;
+      mode: string;
+      status: string;
+      maxParticipants: number;
+    };
+    expect(edited.title).toBe('Kawa i spacer nad Wisłą');
+    expect(edited.locationName).toBe('Bulwary Wiślane');
+    expect(edited.mode).toBe('SCHEDULED');
+    expect(edited.status).toBe('OPEN');
+    expect(edited.maxParticipants).toBe(2);
+
+    // Already accepted participant receives MEETING_UPDATED email
+    const updateEmails = emailService.sent.filter((e) => e.kind === 'MEETING_UPDATED');
+    expect(updateEmails).toHaveLength(1);
+    expect(updateEmails[0]?.to).toBe('guest@together.pl');
+    expect(updateEmails[0]?.subject).toContain('Kawa i spacer nad Wisłą');
+
+    // Second guest can now join the reopened meeting (2/2)
+    const join2Res = await apiRequest(`/api/v1/meetings/${created.id}/respond`, {
+      method: 'POST',
+      token: secondGuest.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    expect(join2Res.status).toBe(200);
+
+    // Creator cannot lower maxParticipants below current acceptedCount (2) -> 400
+    const lowerLimitRes = await apiRequest(`/api/v1/meetings/${created.id}`, {
+      method: 'PATCH',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Kawa i spacer nad Wisłą',
+        description: 'Przenosimy się nad bulwary!',
+        mode: 'SCHEDULED',
+        startsAt: scheduledIso,
+        lat: 52.24,
+        lng: 21.03,
+        locationName: 'Bulwary Wiślane',
+        maxParticipants: 1,
+      }),
+    });
+    expect(lowerLimitRes.status).toBe(400);
+  });
+
+  it('validates optional durationMinutes (15 min to 24h) on create and edit', async () => {
+    const creator = await registerUser('time@together.pl', 'Kuba');
+
+    // Too short (< 15 min) -> 400
+    const tooShort = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Krótka kawa',
+        mode: 'NOW',
+        durationMinutes: 10,
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Centrum',
+      }),
+    });
+    expect(tooShort.status).toBe(400);
+
+    // Too long (> 1440 min / 24h) -> 400
+    const tooLong = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Maraton weekendowy',
+        mode: 'NOW',
+        durationMinutes: 1441,
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Centrum',
+      }),
+    });
+    expect(tooLong.status).toBe(400);
+
+    // Valid durationMinutes = 90 -> 201
+    const createdRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Spacer z psem',
+        mode: 'NOW',
+        durationMinutes: 90,
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Park Skaryszewski',
+      }),
+    });
+    expect(createdRes.status).toBe(201);
+    const created = (await createdRes.json()) as { id: string; durationMinutes: number | null };
+    expect(created.durationMinutes).toBe(90);
+
+    // Update durationMinutes to 1440 (24h max) and then clear to null
+    const update24h = await apiRequest(`/api/v1/meetings/${created.id}`, {
+      method: 'PATCH',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Spacer z psem',
+        description: '',
+        mode: 'NOW',
+        durationMinutes: 1440,
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Park Skaryszewski',
+        maxParticipants: null,
+      }),
+    });
+    expect(update24h.status).toBe(200);
+    expect(((await update24h.json()) as { durationMinutes: number }).durationMinutes).toBe(1440);
+
+    const clearDuration = await apiRequest(`/api/v1/meetings/${created.id}`, {
+      method: 'PATCH',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Spacer z psem',
+        description: '',
+        mode: 'NOW',
+        durationMinutes: null,
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Park Skaryszewski',
+        maxParticipants: null,
+      }),
+    });
+    expect(clearDuration.status).toBe(200);
+    expect(((await clearDuration.json()) as { durationMinutes: number | null }).durationMinutes).toBeNull();
+  });
+
+  it('hides archived meetings by default, shows them with includeArchived=true, and returns all user participations', async () => {
+    const alice = await registerUser('alice@together.pl', 'Alicja');
+    const bob = await registerUser('bob@together.pl', 'Bartek');
+
+    const pastIso = new Date(Date.now() - 5 * 60 * 60_000).toISOString(); // 5h ago (ended)
+    const ongoingIso = new Date(Date.now() - 30 * 60_000).toISOString(); // 30 min ago
+    const futureIso = new Date(Date.now() + 24 * 60 * 60_000).toISOString(); // tomorrow
+
+    // Archived meeting created by Alice (60 min duration, started 5h ago -> ended 4h ago)
+    const archivedRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: alice.token,
+      body: JSON.stringify({
+        title: 'Poranny bieg (archiwalne)',
+        mode: 'SCHEDULED',
+        startsAt: pastIso,
+        durationMinutes: 60,
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Park',
+      }),
+    });
+    expect(archivedRes.status).toBe(201);
+    const archivedMeeting = (await archivedRes.json()) as { id: string; isArchived: boolean };
+    expect(archivedMeeting.isArchived).toBe(true);
+
+    // Bob participated in the archived meeting
+    const bobJoinArchived = await apiRequest(`/api/v1/meetings/${archivedMeeting.id}/respond`, {
+      method: 'POST',
+      token: bob.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    expect(bobJoinArchived.status).toBe(200);
+
+    // Ongoing meeting created by Bob (started 30 min ago, duration 120 min -> active!)
+    const ongoingRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: bob.token,
+      body: JSON.stringify({
+        title: 'Kawa właśnie teraz',
+        mode: 'SCHEDULED',
+        startsAt: ongoingIso,
+        durationMinutes: 120,
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Kawiarnia',
+      }),
+    });
+    expect(ongoingRes.status).toBe(201);
+    const ongoingMeeting = (await ongoingRes.json()) as { id: string; isArchived: boolean };
+    expect(ongoingMeeting.isArchived).toBe(false);
+
+    // Future meeting created by Alice (Bob has NOT joined)
+    const futureRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: alice.token,
+      body: JSON.stringify({
+        title: 'Jutrzejszy spacer',
+        mode: 'SCHEDULED',
+        startsAt: futureIso,
+        durationMinutes: 60,
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Bulwary',
+      }),
+    });
+    expect(futureRes.status).toBe(201);
+    const futureMeeting = (await futureRes.json()) as { id: string };
+
+    // Default explore list -> ONLY ongoing + future (archived hidden!)
+    const defaultListRes = await apiRequest('/api/v1/meetings', { token: bob.token });
+    const defaultIds = ((await defaultListRes.json()) as { meetings: Array<{ id: string }> }).meetings.map(
+      (m) => m.id,
+    );
+    expect(defaultIds).toContain(ongoingMeeting.id);
+    expect(defaultIds).toContain(futureMeeting.id);
+    expect(defaultIds).not.toContain(archivedMeeting.id);
+
+    // Explore with includeArchived=true -> includes archived too!
+    const withArchivedRes = await apiRequest('/api/v1/meetings?includeArchived=true', {
+      token: bob.token,
+    });
+    const withArchivedIds = (
+      (await withArchivedRes.json()) as { meetings: Array<{ id: string }> }
+    ).meetings.map((m) => m.id);
+    expect(withArchivedIds).toContain(archivedMeeting.id);
+    expect(withArchivedIds).toContain(ongoingMeeting.id);
+    expect(withArchivedIds).toContain(futureMeeting.id);
+
+    // Bob's "Moje spotkania" (participating=true) -> includes Bob's created ongoing meeting AND Alice's archived meeting Bob joined, NOT Alice's future meeting Bob didn't join!
+    const bobParticipatingRes = await apiRequest(
+      '/api/v1/meetings?participating=true&includeArchived=true',
+      { token: bob.token },
+    );
+    const bobParticipatingIds = (
+      (await bobParticipatingRes.json()) as { meetings: Array<{ id: string }> }
+    ).meetings.map((m) => m.id);
+    expect(bobParticipatingIds).toContain(ongoingMeeting.id);
+    expect(bobParticipatingIds).toContain(archivedMeeting.id);
+    expect(bobParticipatingIds).not.toContain(futureMeeting.id);
+  });
+
+  it('allows any logged-in user to comment and tags creator and participants dynamically', async () => {
+    const creator = await registerUser('founder@together.pl', 'Maja');
+    const participant = await registerUser('member@together.pl', 'Kamil');
+    const visitor = await registerUser('visitor@together.pl', 'Zosia');
+
+    const createRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Planszówki w parku',
+        mode: 'NOW',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Pole Mokotowskie',
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const meeting = (await createRes.json()) as { id: string };
+
+    // Anonymous user cannot post a comment -> 401
+    const unauthRes = await apiRequest(`/api/v1/meetings/${meeting.id}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content: 'Hej!' }),
+    });
+    expect(unauthRes.status).toBe(401);
+
+    // Creator comments -> tagged CREATOR
+    const creatorCommentRes = await apiRequest(`/api/v1/meetings/${meeting.id}/comments`, {
+      method: 'POST',
+      token: creator.token,
+      body: JSON.stringify({ content: 'Siedzę na ławce przy stawie!' }),
+    });
+    expect(creatorCommentRes.status).toBe(201);
+    expect(((await creatorCommentRes.json()) as { authorRole: string }).authorRole).toBe('CREATOR');
+
+    // Kamil comments BEFORE joining -> initially NONE
+    const kamilCommentRes = await apiRequest(`/api/v1/meetings/${meeting.id}/comments`, {
+      method: 'POST',
+      token: participant.token,
+      body: JSON.stringify({ content: 'Czy można przynieść własną grę?' }),
+    });
+    expect(kamilCommentRes.status).toBe(201);
+    expect(((await kamilCommentRes.json()) as { authorRole: string }).authorRole).toBe('NONE');
+
+    // Zosia comments (logged in, not joining) -> NONE
+    const zosiaCommentRes = await apiRequest(`/api/v1/meetings/${meeting.id}/comments`, {
+      method: 'POST',
+      token: visitor.token,
+      body: JSON.stringify({ content: 'Fajna inicjatywa, może następnym razem!' }),
+    });
+    expect(zosiaCommentRes.status).toBe(201);
+    expect(((await zosiaCommentRes.json()) as { authorRole: string }).authorRole).toBe('NONE');
+
+    // Kamil accepts the meeting -> his comment now dynamically gets PARTICIPANT role
+    await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: participant.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+
+    const detailsRes = await apiRequest(`/api/v1/meetings/${meeting.id}`);
+    expect(detailsRes.status).toBe(200);
+    const details = (await detailsRes.json()) as {
+      comments: Array<{ authorName: string; authorRole: string; content: string }>;
+    };
+
+    expect(details.comments).toHaveLength(3);
+    expect(details.comments[0]).toMatchObject({ authorName: 'Maja', authorRole: 'CREATOR' });
+    expect(details.comments[1]).toMatchObject({ authorName: 'Kamil', authorRole: 'PARTICIPANT' });
+    expect(details.comments[2]).toMatchObject({ authorName: 'Zosia', authorRole: 'NONE' });
+  });
+
+  it('supports user panel: name/nickname display modes, immutable email, password change, and avatar upload/delete', async () => {
+    const krystian = await registerUser('krystian@together.pl', 'Krystian', 'OldPass123!', {
+      lastName: 'Kowalski',
+      nickname: 'Krisu',
+      displayNameMode: 'FIRST_NAME_AND_NICKNAME',
+    });
+    expect(krystian.user.displayName).toBe('Krystian (Krisu)');
+
+    // Create a meeting and comment -> both show "Krystian (Krisu)"
+    const mRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: krystian.token,
+      body: JSON.stringify({
+        title: 'Spacer wieczorny',
+        mode: 'NOW',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Park Saski',
+      }),
+    });
+    const meeting = (await mRes.json()) as { id: string; creatorName: string };
+    expect(meeting.creatorName).toBe('Krystian (Krisu)');
+
+    await apiRequest(`/api/v1/meetings/${meeting.id}/comments`, {
+      method: 'POST',
+      token: krystian.token,
+      body: JSON.stringify({ content: 'Czekam przy wejściu!' }),
+    });
+
+    // Switch displayNameMode to NICKNAME -> "Krisu", email stays unchanged
+    const patchNick = await apiRequest('/api/v1/users/me/profile', {
+      method: 'PATCH',
+      token: krystian.token,
+      body: JSON.stringify({
+        firstName: 'Krystian',
+        lastName: 'Kowalski',
+        nickname: 'Krisu',
+        displayNameMode: 'NICKNAME',
+      }),
+    });
+    expect(patchNick.status).toBe(200);
+    const updatedUser = (await patchNick.json()) as { displayName: string; email: string };
+    expect(updatedUser.displayName).toBe('Krisu');
+    expect(updatedUser.email).toBe('krystian@together.pl');
+
+    // Meeting creatorName and comment authorName reflect updated displayName
+    const detailsRes = await apiRequest(`/api/v1/meetings/${meeting.id}`);
+    const details = (await detailsRes.json()) as {
+      creatorName: string;
+      comments: Array<{ authorName: string; authorAvatarUrl: string | null }>;
+    };
+    expect(details.creatorName).toBe('Krisu');
+    expect(details.comments[0]?.authorName).toBe('Krisu');
+    expect(details.comments[0]?.authorAvatarUrl).toBeNull();
+
+    // Upload valid 1x1 PNG avatar
+    const tinyPngDataUrl =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+    const uploadRes = await apiRequest('/api/v1/users/me/avatar', {
+      method: 'PUT',
+      token: krystian.token,
+      body: JSON.stringify({ dataUrl: tinyPngDataUrl }),
+    });
+    expect(uploadRes.status).toBe(200);
+    const withAvatar = (await uploadRes.json()) as { avatarUrl: string | null };
+    expect(withAvatar.avatarUrl).toMatch(/^\/api\/v1\/users\/.+\/avatar\?v=/);
+
+    const binaryRes = await apiRequest(withAvatar.avatarUrl!);
+    expect(binaryRes.status).toBe(200);
+    expect(binaryRes.headers.get('Content-Type')).toBe('image/png');
+
+    // Delete avatar -> avatarUrl becomes null and binary endpoint returns 404
+    const deleteRes = await apiRequest('/api/v1/users/me/avatar', {
+      method: 'DELETE',
+      token: krystian.token,
+    });
+    expect(deleteRes.status).toBe(200);
+    expect(((await deleteRes.json()) as { avatarUrl: string | null }).avatarUrl).toBeNull();
+
+    const missingAvatarRes = await apiRequest(withAvatar.avatarUrl!);
+    expect(missingAvatarRes.status).toBe(404);
+
+    // Change password: wrong current password -> 400
+    const badPwRes = await apiRequest('/api/v1/users/me/password', {
+      method: 'POST',
+      token: krystian.token,
+      body: JSON.stringify({
+        currentPassword: 'WrongPassword!',
+        newPassword: 'NewPassword456!',
+        confirmPassword: 'NewPassword456!',
+      }),
+    });
+    expect(badPwRes.status).toBe(400);
+
+    // Valid password change -> 200, old password rejected, new password works
+    const goodPwRes = await apiRequest('/api/v1/users/me/password', {
+      method: 'POST',
+      token: krystian.token,
+      body: JSON.stringify({
+        currentPassword: 'OldPass123!',
+        newPassword: 'NewPassword456!',
+        confirmPassword: 'NewPassword456!',
+      }),
+    });
+    expect(goodPwRes.status).toBe(200);
+
+    const oldLogin = await apiRequest('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'krystian@together.pl', password: 'OldPass123!' }),
+    });
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await apiRequest('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'krystian@together.pl', password: 'NewPassword456!' }),
+    });
+    expect(newLogin.status).toBe(200);
+  });
+});

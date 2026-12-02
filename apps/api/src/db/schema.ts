@@ -1,0 +1,121 @@
+import { sqliteTable, text, integer, real, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
+
+export const users = sqliteTable(
+  'users',
+  {
+    id: text('id').primaryKey(),
+    email: text('email').notNull(),
+    passwordHash: text('password_hash').notNull(),
+    firstName: text('first_name').notNull().default(''),
+    lastName: text('last_name').notNull().default(''),
+    nickname: text('nickname'),
+    displayNameMode: text('display_name_mode', {
+      enum: ['FIRST_NAME', 'FULL_NAME', 'NICKNAME', 'FIRST_NAME_AND_NICKNAME'],
+    })
+      .notNull()
+      .default('FULL_NAME'),
+    displayName: text('display_name').notNull(),
+    notificationsEnabled: integer('notifications_enabled', { mode: 'boolean' })
+      .notNull()
+      .default(true),
+    notificationRadiusKm: integer('notification_radius_km').notNull().default(10),
+    homeLat: real('home_lat'),
+    homeLng: real('home_lng'),
+    homeLocationLabel: text('home_location_label'),
+    avatarData: text('avatar_data'),
+    avatarUpdatedAt: text('avatar_updated_at'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('users_email_unique').on(table.email),
+    index('users_notify_geo_idx').on(table.notificationsEnabled, table.homeLat, table.homeLng),
+  ],
+);
+
+export const meetings = sqliteTable(
+  'meetings',
+  {
+    id: text('id').primaryKey(),
+    creatorId: text('creator_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    mode: text('mode', { enum: ['NOW', 'SCHEDULED'] }).notNull(),
+    startsAt: text('starts_at').notNull(),
+    durationMinutes: integer('duration_minutes'),
+    lat: real('lat').notNull(),
+    lng: real('lng').notNull(),
+    locationName: text('location_name').notNull(),
+    maxParticipants: integer('max_participants'),
+    status: text('status', { enum: ['OPEN', 'FULL', 'CANCELLED'] })
+      .notNull()
+      .default('OPEN'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('meetings_status_geo_idx').on(table.status, table.lat, table.lng),
+    index('meetings_starts_at_idx').on(table.startsAt),
+  ],
+);
+
+export const meetingResponses = sqliteTable(
+  'meeting_responses',
+  {
+    id: text('id').primaryKey(),
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    decision: text('decision', { enum: ['ACCEPTED', 'REJECTED'] }).notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('meeting_responses_unique').on(table.meetingId, table.userId),
+    index('meeting_responses_user_idx').on(table.userId, table.decision),
+  ],
+);
+
+export const meetingComments = sqliteTable(
+  'meeting_comments',
+  {
+    id: text('id').primaryKey(),
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    authorId: text('author_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    content: text('content').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('meeting_comments_meeting_created_idx').on(table.meetingId, table.createdAt),
+  ],
+);
+
+export const emailLogs = sqliteTable(
+  'email_logs',
+  {
+    id: text('id').primaryKey(),
+    toEmail: text('to_email').notNull(),
+    subject: text('subject').notNull(),
+    bodyText: text('body_text').notNull(),
+    kind: text('kind', {
+      enum: ['NEARBY_MEETING', 'PARTICIPANT_JOINED', 'MEETING_UPDATED'],
+    }).notNull(),
+    status: text('status', { enum: ['LOGGED', 'SENT', 'FAILED'] }).notNull(),
+    error: text('error'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('email_logs_created_idx').on(table.createdAt)],
+);
+
+export type UserRow = typeof users.$inferSelect;
+export type MeetingRow = typeof meetings.$inferSelect;
+export type MeetingResponseRow = typeof meetingResponses.$inferSelect;
+export type MeetingCommentRow = typeof meetingComments.$inferSelect;
+export type EmailLogRow = typeof emailLogs.$inferSelect;

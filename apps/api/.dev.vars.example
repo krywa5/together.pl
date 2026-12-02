@@ -1,0 +1,15 @@
+# Skopiuj ten plik jako .dev.vars (nie jest commitowany do Gita)
+# Produkcja: ustaw te wartości poleceniem `wrangler secret put NAZWA`
+
+JWT_SECRET=zmien-mnie-na-losowy-dlugi-sekret-min-32-znaki
+APP_URL=http://localhost:5173
+
+# "dev" = zapisuje powiadomienia lokalnie w tabeli email_logs i w konsoli
+# "gmail-smtp" = wysyła prawdziwe maile przez Gmail SMTP (port 465 TLS)
+EMAIL_PROVIDER=dev
+
+# Wymagane wyłącznie dla EMAIL_PROVIDER=gmail-smtp:
+# Włącz 2FA na koncie Google i wygeneruj 16-znakowe Hasło aplikacji (App Password)
+GMAIL_USER=twoj.adres@gmail.com
+GMAIL_APP_PASS=xxxx xxxx xxxx xxxx
+GMAIL_FROM_NAME=together.pl

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+storybook-static/
+.wrangler/
+.wrangler-config/
+.dev.vars
+.env
+.env.local
+coverage/
+*.log
+.DS_Store
+Thumbs.db

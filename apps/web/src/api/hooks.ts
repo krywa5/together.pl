@@ -1,0 +1,178 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  ChangePasswordInput,
+  CreateMeetingCommentInput,
+  CreateMeetingInput,
+  LoginInput,
+  MeetingDecision,
+  RegisterInput,
+  UpdateMeetingInput,
+  UpdateProfileInput,
+  UpdateSettingsInput,
+  UserProfile,
+} from '@together/shared';
+import { apiClient, type ListMeetingsParams } from './client';
+
+export const queryKeys = {
+  me: ['auth', 'me'] as const,
+  meetings: (params: ListMeetingsParams) => ['meetings', 'list', params] as const,
+  meeting: (id: string) => ['meetings', 'detail', id] as const,
+};
+
+export function useCurrentUser() {
+  return useQuery({
+    queryKey: queryKeys.me,
+    queryFn: () => apiClient.getMe(),
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+export function useRegister() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RegisterInput) => apiClient.register(input),
+    onSuccess: (data) => {
+      qc.setQueryData(queryKeys.me, data.user);
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: LoginInput) => apiClient.login(input),
+    onSuccess: (data) => {
+      qc.setQueryData(queryKeys.me, data.user);
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiClient.logout(),
+    onSuccess: () => {
+      qc.setQueryData(queryKeys.me, null);
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+export function useUpdateSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateSettingsInput) => apiClient.updateSettings(input),
+    onSuccess: (user) => {
+      qc.setQueryData(queryKeys.me, user);
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+function useProfileMutation<TInput>(mutationFn: (input: TInput) => Promise<UserProfile>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: (user) => {
+      qc.setQueryData(queryKeys.me, user);
+      // Names and avatars are visible on meetings, participants and comments
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  return useProfileMutation((input: UpdateProfileInput) => apiClient.updateProfile(input));
+}
+
+export function useUploadAvatar() {
+  return useProfileMutation((dataUrl: string) => apiClient.uploadAvatar(dataUrl));
+}
+
+export function useDeleteAvatar() {
+  return useProfileMutation((_: void) => apiClient.deleteAvatar());
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (input: ChangePasswordInput) => apiClient.changePassword(input),
+  });
+}
+
+export function useMeetings(params: ListMeetingsParams) {
+  return useQuery({
+    queryKey: queryKeys.meetings(params),
+    queryFn: () => apiClient.listMeetings(params),
+  });
+}
+
+export function useMeetingDetails(id: string) {
+  return useQuery({
+    queryKey: queryKeys.meeting(id),
+    queryFn: () => apiClient.getMeeting(id),
+    enabled: Boolean(id),
+  });
+}
+
+export function useCreateMeeting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateMeetingInput) => apiClient.createMeeting(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+export function useUpdateMeeting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateMeetingInput }) =>
+      apiClient.updateMeeting(id, input),
+    onSuccess: (updated) => {
+      qc.setQueryData(queryKeys.meeting(updated.id), updated);
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+export function useRespondToMeeting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision }: { id: string; decision: MeetingDecision }) =>
+      apiClient.respondToMeeting(id, decision),
+    onSuccess: (updated) => {
+      qc.setQueryData(queryKeys.meeting(updated.id), updated);
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+export function useCancelMeeting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.cancelMeeting(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+export function useCreateMeetingComment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      meetingId,
+      input,
+    }: {
+      meetingId: string;
+      input: CreateMeetingCommentInput;
+    }) => apiClient.createMeetingComment(meetingId, input),
+    onSuccess: (_comment, variables) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.meeting(variables.meetingId) });
+    },
+  });
+}

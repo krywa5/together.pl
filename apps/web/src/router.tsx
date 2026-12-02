@@ -1,0 +1,98 @@
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+} from '@tanstack/react-router';
+import { AppLayout } from './components/AppLayout';
+import { ExplorePage } from './pages/ExplorePage';
+import { MyMeetingsPage } from './pages/MyMeetingsPage';
+import { CreateMeetingPage } from './pages/CreateMeetingPage';
+import { EditMeetingPage } from './pages/EditMeetingPage';
+import { MeetingDetailsPage } from './pages/MeetingDetailsPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { UserSettingsPage } from './pages/UserSettingsPage';
+import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
+
+const rootRoute = createRootRoute({
+  component: () => (
+    <AppLayout>
+      <Outlet />
+    </AppLayout>
+  ),
+});
+
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  component: ExplorePage,
+});
+
+const myMeetingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/my-meetings',
+  component: MyMeetingsPage,
+});
+
+const newMeetingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/meetings/new',
+  component: CreateMeetingPage,
+});
+
+const meetingDetailsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/meetings/$meetingId',
+  component: MeetingDetailsPage,
+});
+
+const editMeetingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/meetings/$meetingId/edit',
+  component: EditMeetingPage,
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/settings',
+  component: SettingsPage,
+});
+
+const userSettingsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/profile',
+  component: UserSettingsPage,
+});
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/login',
+  component: LoginPage,
+});
+
+const registerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/register',
+  component: RegisterPage,
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  myMeetingsRoute,
+  newMeetingRoute,
+  meetingDetailsRoute,
+  editMeetingRoute,
+  settingsRoute,
+  userSettingsRoute,
+  loginRoute,
+  registerRoute,
+]);
+
+export const router = createRouter({ routeTree });
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: typeof router;
+  }
+}

@@ -1,0 +1,103 @@
+import type { Context, MiddlewareHandler } from 'hono';
+import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
+import { sign, verify } from 'hono/jwt';
+import { eq } from 'drizzle-orm';
+import type { UserProfile } from '@together/shared';
+import { users, type UserRow } from '../db/schema.js';
+import type { AppBindings } from '../types.js';
+import { buildAvatarUrl } from './avatar.js';
+
+export const AUTH_COOKIE_NAME = 'together_session';
+const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 14; // 14 days
+
+export function toUserProfile(row: UserRow): UserProfile {
+  return {
+    id: row.id,
+    email: row.email,
+    firstName: row.firstName || row.displayName,
+    lastName: row.lastName,
+    nickname: row.nickname ?? null,
+    displayNameMode: row.displayNameMode,
+    displayName: row.displayName,
+    avatarUrl: buildAvatarUrl(row.id, row.avatarUpdatedAt),
+    notificationsEnabled: Boolean(row.notificationsEnabled),
+    notificationRadiusKm: row.notificationRadiusKm,
+    homeLat: row.homeLat ?? null,
+    homeLng: row.homeLng ?? null,
+    homeLocationLabel: row.homeLocationLabel ?? null,
+    createdAt: row.createdAt,
+  };
+}
+
+export async function signSessionToken(userId: string, secret: string): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  return sign(
+    {
+      sub: userId,
+      iat: now,
+      exp: now + TOKEN_TTL_SECONDS,
+    },
+    secret,
+    'HS256',
+  );
+}
+
+export function setAuthCookie(c: Context<AppBindings>, token: string): void {
+  const isSecure = c.req.url.startsWith('https://');
+  setCookie(c, AUTH_COOKIE_NAME, token, {
+    httpOnly: true,
+    secure: isSecure,
+    sameSite: 'Lax',
+    path: '/',
+    maxAge: TOKEN_TTL_SECONDS,
+  });
+}
+
+export function clearAuthCookie(c: Context<AppBindings>): void {
+  deleteCookie(c, AUTH_COOKIE_NAME, { path: '/' });
+}
+
+function extractToken(c: Context<AppBindings>): string | null {
+  const authHeader = c.req.header('Authorization');
+  if (authHeader?.startsWith('Bearer ')) {
+    const bearer = authHeader.slice('Bearer '.length).trim();
+    if (bearer) return bearer;
+  }
+  const cookieToken = getCookie(c, AUTH_COOKIE_NAME);
+  return cookieToken ?? null;
+}
+
+export const attachUserMiddleware: MiddlewareHandler<AppBindings> = async (c, next) => {
+  c.set('user', null);
+  const token = extractToken(c);
+  if (token) {
+    try {
+      const payload = await verify(token, c.env.JWT_SECRET, 'HS256');
+      const userId = typeof payload.sub === 'string' ? payload.sub : null;
+      if (userId) {
+        const db = c.get('db');
+        const found = await db.select().from(users).where(eq(users.id, userId)).get();
+        if (found) {
+          c.set('user', toUserProfile(found));
+        }
+      }
+    } catch {
+      // Invalid or expired token -> treat as anonymous
+    }
+  }
+  await next();
+};
+
+export const requireAuthMiddleware: MiddlewareHandler<AppBindings> = async (c, next) => {
+  const user = c.get('user');
+  if (!user) {
+    return c.json(
+      {
+        error: 'UNAUTHORIZED',
+        message: 'Musisz być zalogowany, aby wykonać tę operację.',
+      },
+      401,
+    );
+  }
+  await next();
+};

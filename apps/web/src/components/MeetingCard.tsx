@@ -1,0 +1,239 @@
+import { Badge, Button, Card, Group, Stack, Text, Tooltip } from '@mantine/core';
+import {
+  IconCalendarEvent,
+  IconCheck,
+  IconClock,
+  IconEdit,
+  IconFlame,
+  IconHistory,
+  IconMapPin,
+  IconUsers,
+  IconX,
+} from '@tabler/icons-react';
+import {
+  formatDistanceKm,
+  formatDurationMinutes,
+  type MeetingSummary,
+} from '@together/shared';
+
+export interface MeetingCardProps {
+  meeting: MeetingSummary;
+  isAuthenticated: boolean;
+  onSelect?: (meeting: MeetingSummary) => void;
+  onEdit?: (meetingId: string) => void;
+  onAccept?: (meetingId: string) => void;
+  onReject?: (meetingId: string) => void;
+  isResponding?: boolean;
+  highlighted?: boolean;
+}
+
+function formatDatePl(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('pl-PL', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+export function MeetingCard({
+  meeting,
+  isAuthenticated,
+  onSelect,
+  onEdit,
+  onAccept,
+  onReject,
+  isResponding = false,
+  highlighted = false,
+}: MeetingCardProps) {
+  const isNow = meeting.mode === 'NOW';
+  const isFull = meeting.status === 'FULL';
+  const isArchived = meeting.isArchived;
+  const isAccepted = meeting.myDecision === 'ACCEPTED';
+  const capacityLabel =
+    meeting.maxParticipants !== null
+      ? `${meeting.acceptedCount}/${meeting.maxParticipants}`
+      : `${meeting.acceptedCount} (bez limitu)`;
+
+  return (
+    <Card
+      padding="md"
+      shadow={highlighted ? 'md' : 'xs'}
+      style={{
+        borderColor: highlighted ? 'var(--mantine-color-teal-5)' : undefined,
+        opacity: isArchived ? 0.84 : 1,
+        backgroundColor: isArchived ? 'var(--mantine-color-gray-0)' : undefined,
+        cursor: onSelect ? 'pointer' : undefined,
+        transition: 'border-color 150ms ease, box-shadow 150ms ease',
+      }}
+      onClick={() => onSelect?.(meeting)}
+    >
+      <Stack gap="xs">
+        <Group justify="space-between" align="flex-start" wrap="nowrap">
+          <Group gap={6} wrap="wrap">
+            {isArchived ? (
+              <Badge
+                color="gray"
+                variant="outline"
+                leftSection={<IconHistory size={13} />}
+              >
+                Archiwalne · {formatDatePl(meeting.startsAt)}
+              </Badge>
+            ) : isNow ? (
+              <Badge
+                color="orange"
+                variant="light"
+                leftSection={<IconFlame size={13} />}
+              >
+                Już tu jestem
+              </Badge>
+            ) : (
+              <Badge
+                color="teal"
+                variant="light"
+                leftSection={<IconCalendarEvent size={13} />}
+              >
+                {formatDatePl(meeting.startsAt)}
+              </Badge>
+            )}
+
+            {meeting.distanceKm !== null && (
+              <Badge color="blue" variant="outline">
+                {formatDistanceKm(meeting.distanceKm)}
+              </Badge>
+            )}
+
+            {meeting.durationMinutes !== null && (
+              <Badge
+                color="gray"
+                variant="light"
+                leftSection={<IconClock size={12} />}
+              >
+                {formatDurationMinutes(meeting.durationMinutes)}
+              </Badge>
+            )}
+
+            {meeting.isCreator && (
+              <Badge color="grape" variant="light">
+                Twoje spotkanie
+              </Badge>
+            )}
+
+            {isFull && (
+              <Badge color="gray" variant="filled">
+                Komplet miejsc
+              </Badge>
+            )}
+          </Group>
+
+          <Group gap={4} wrap="nowrap">
+            <IconUsers size={15} color="var(--mantine-color-dimmed)" />
+            <Text size="xs" c="dimmed" fw={600}>
+              {capacityLabel}
+            </Text>
+          </Group>
+        </Group>
+
+        <div>
+          <Text fw={700} size="md" lineClamp={1}>
+            {meeting.title}
+          </Text>
+          <Group gap={5} mt={2} wrap="nowrap">
+            <IconMapPin size={14} color="var(--mantine-color-teal-6)" />
+            <Text size="xs" c="dimmed" lineClamp={1}>
+              {meeting.locationName} · organizuje <strong>{meeting.creatorName}</strong>
+            </Text>
+          </Group>
+        </div>
+
+        {meeting.description && (
+          <Text size="sm" c="dark.4" lineClamp={2}>
+            {meeting.description}
+          </Text>
+        )}
+
+        {meeting.isCreator && onEdit && !isArchived && meeting.status !== 'CANCELLED' && (
+          <Group
+            justify="flex-end"
+            gap="xs"
+            mt={4}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Button
+              size="xs"
+              variant="light"
+              color="teal"
+              leftSection={<IconEdit size={14} />}
+              onClick={() => onEdit(meeting.id)}
+            >
+              Edytuj
+            </Button>
+          </Group>
+        )}
+
+        {!meeting.isCreator && (isAccepted || !isArchived) && (
+          <Group
+            justify="flex-end"
+            gap="xs"
+            mt={4}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {isAccepted ? (
+              <Badge
+                color={isArchived ? 'gray' : 'teal'}
+                size="lg"
+                leftSection={<IconCheck size={14} />}
+              >
+                {isArchived ? 'Brałeś(aś) udział' : 'Zaakceptowano — bierzesz udział!'}
+              </Badge>
+            ) : (
+              <>
+                <Tooltip
+                  label="Zaloguj się, aby odpowiedzieć na spotkanie"
+                  disabled={isAuthenticated}
+                >
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    color="gray"
+                    leftSection={<IconX size={14} />}
+                    disabled={isResponding}
+                    onClick={() => onReject?.(meeting.id)}
+                  >
+                    Odrzuć
+                  </Button>
+                </Tooltip>
+                <Tooltip
+                  label={
+                    !isAuthenticated
+                      ? 'Zaloguj się, aby dołączyć'
+                      : isFull
+                        ? 'Brak wolnych miejsc'
+                        : 'Dołącz i powiadom organizatora'
+                  }
+                  disabled={isAuthenticated && !isFull}
+                >
+                  <Button
+                    size="xs"
+                    color="teal"
+                    leftSection={<IconCheck size={14} />}
+                    disabled={isFull || isResponding}
+                    loading={isResponding}
+                    onClick={() => onAccept?.(meeting.id)}
+                  >
+                    Akceptuj
+                  </Button>
+                </Tooltip>
+              </>
+            )}
+          </Group>
+        )}
+      </Stack>
+    </Card>
+  );
+}

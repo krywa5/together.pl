@@ -1,0 +1,321 @@
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Container,
+  Divider,
+  Group,
+  Loader,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core';
+import {
+  IconArrowLeft,
+  IconCalendarEvent,
+  IconCheck,
+  IconClock,
+  IconEdit,
+  IconFlame,
+  IconHistory,
+  IconMapPin,
+  IconTrash,
+  IconUsers,
+  IconX,
+} from '@tabler/icons-react';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { notifications } from '@mantine/notifications';
+import { formatDistanceKm, formatDurationMinutes } from '@together/shared';
+import {
+  useCancelMeeting,
+  useCreateMeetingComment,
+  useCurrentUser,
+  useMeetingDetails,
+  useRespondToMeeting,
+} from '../api/hooks';
+import { MeetingsMap } from '../components/MeetingsMap';
+import { UserAvatar } from '../components/UserAvatar';
+import { MeetingCommentsSection } from '../features/meetings/MeetingCommentsSection';
+
+export function MeetingDetailsPage() {
+  const { meetingId } = useParams({ from: '/meetings/$meetingId' });
+  const navigate = useNavigate();
+  const { data: user } = useCurrentUser();
+  const { data: meeting, isLoading, error } = useMeetingDetails(meetingId);
+  const respond = useRespondToMeeting();
+  const cancel = useCancelMeeting();
+  const createComment = useCreateMeetingComment();
+
+  if (isLoading) {
+    return (
+      <Group justify="center" py="xl">
+        <Loader color="teal" />
+      </Group>
+    );
+  }
+
+  if (error || !meeting) {
+    return (
+      <Container size="sm" py="xl">
+        <Alert color="red" title="Nie znaleziono spotkania">
+          To spotkanie mogło zostać usunięte lub link jest nieprawidłowy.
+        </Alert>
+      </Container>
+    );
+  }
+
+  const handleRespond = async (decision: 'ACCEPTED' | 'REJECTED') => {
+    if (!user) {
+      notifications.show({
+        title: 'Wymagane konto',
+        message: 'Zaloguj się, aby dołączyć do spotkania.',
+        color: 'blue',
+      });
+      void navigate({ to: '/login' });
+      return;
+    }
+
+    try {
+      await respond.mutateAsync({ id: meeting.id, decision });
+      notifications.show({
+        title: decision === 'ACCEPTED' ? 'Dołączono!' : 'Odrzucono spotkanie',
+        message:
+          decision === 'ACCEPTED'
+            ? `Powiadomiliśmy ${meeting.creatorName} mailem, że bierzesz udział!`
+            : 'Twoja decyzja została zapisana.',
+        color: decision === 'ACCEPTED' ? 'teal' : 'gray',
+      });
+    } catch (err) {
+      notifications.show({
+        title: 'Błąd',
+        message: err instanceof Error ? err.message : 'Spróbuj ponownie.',
+        color: 'red',
+      });
+    }
+  };
+
+  const handleCancel = async () => {
+    await cancel.mutateAsync(meeting.id);
+    notifications.show({
+      title: 'Spotkanie anulowane',
+      message: 'Spotkanie zostało zdjęte z mapy.',
+      color: 'gray',
+    });
+    void navigate({ to: '/' });
+  };
+
+  const formattedDate = new Intl.DateTimeFormat('pl-PL', {
+    dateStyle: 'full',
+    timeStyle: 'short',
+  }).format(new Date(meeting.startsAt));
+
+  return (
+    <Container size="md" py="sm">
+      <Stack gap="md">
+        <Group>
+          <Button
+            component={Link}
+            to="/"
+            variant="subtle"
+            color="dark"
+            leftSection={<IconArrowLeft size={16} />}
+          >
+            Wróć do mapy spotkań
+          </Button>
+        </Group>
+
+        <Card padding="xl" shadow="sm">
+          <Stack gap="md">
+            <Group justify="space-between" align="flex-start">
+              <Group gap="xs">
+                {meeting.mode === 'NOW' ? (
+                  <Badge color="orange" size="lg" leftSection={<IconFlame size={15} />}>
+                    Już tu jestem!
+                  </Badge>
+                ) : (
+                  <Badge color="teal" size="lg" leftSection={<IconCalendarEvent size={15} />}>
+                    {formattedDate}
+                  </Badge>
+                )}
+
+                {meeting.distanceKm !== null && (
+                  <Badge color="blue" variant="outline" size="lg">
+                    {formatDistanceKm(meeting.distanceKm)} od Ciebie
+                  </Badge>
+                )}
+
+                {meeting.durationMinutes !== null && (
+                  <Badge
+                    color="gray"
+                    variant="light"
+                    size="lg"
+                    leftSection={<IconClock size={15} />}
+                  >
+                    Czas trwania: {formatDurationMinutes(meeting.durationMinutes)}
+                  </Badge>
+                )}
+
+                {meeting.isArchived && (
+                  <Badge color="gray" variant="outline" size="lg" leftSection={<IconHistory size={15} />}>
+                    Archiwalne
+                  </Badge>
+                )}
+
+                {meeting.status === 'FULL' && (
+                  <Badge color="gray" size="lg">
+                    Komplet miejsc
+                  </Badge>
+                )}
+
+                {meeting.status === 'CANCELLED' && (
+                  <Badge color="red" size="lg">
+                    Anulowane
+                  </Badge>
+                )}
+              </Group>
+
+              <Group gap={6}>
+                <IconUsers size={18} color="var(--mantine-color-teal-6)" />
+                <Text fw={700} size="sm">
+                  {meeting.maxParticipants !== null
+                    ? `${meeting.acceptedCount} / ${meeting.maxParticipants} uczestników`
+                    : `${meeting.acceptedCount} uczestników (bez limitu)`}
+                </Text>
+              </Group>
+            </Group>
+
+            <div>
+              <Title order={2}>{meeting.title}</Title>
+              <Group gap={6} mt={4}>
+                <IconMapPin size={16} color="var(--mantine-color-teal-6)" />
+                <Text c="dimmed" size="sm">
+                  {meeting.locationName} · organizator: <strong>{meeting.creatorName}</strong>
+                </Text>
+              </Group>
+            </div>
+
+            {meeting.description && <Text size="md">{meeting.description}</Text>}
+
+            <MeetingsMap meetings={[meeting]} height={280} />
+
+            <Divider />
+
+            <div>
+              <Text fw={600} size="sm" mb="xs">
+                Osoby, które zaakceptowały spotkanie ({meeting.participants.length})
+              </Text>
+              {meeting.participants.length === 0 ? (
+                <Text size="sm" c="dimmed">
+                  Nikt jeszcze nie dołączył. Bądź pierwszą osobą!
+                </Text>
+              ) : (
+                <Group gap="sm">
+                  {meeting.participants.map((p) => (
+                    <Badge
+                      key={p.userId}
+                      size="lg"
+                      variant="light"
+                      color="teal"
+                      leftSection={
+                        <UserAvatar
+                          name={p.displayName}
+                          avatarUrl={p.avatarUrl}
+                          size={18}
+                          color="teal"
+                        />
+                      }
+                    >
+                      {p.displayName}
+                    </Badge>
+                  ))}
+                </Group>
+              )}
+            </div>
+
+            <Divider />
+
+            <Group justify="space-between">
+              {meeting.isCreator ? (
+                <Group>
+                  <Button
+                    color="teal"
+                    variant="light"
+                    leftSection={<IconEdit size={16} />}
+                    disabled={meeting.status === 'CANCELLED' || meeting.isArchived}
+                    onClick={() =>
+                      void navigate({
+                        to: '/meetings/$meetingId/edit',
+                        params: { meetingId: meeting.id },
+                      })
+                    }
+                  >
+                    Edytuj spotkanie
+                  </Button>
+                  <Button
+                    color="red"
+                    variant="light"
+                    leftSection={<IconTrash size={16} />}
+                    loading={cancel.isPending}
+                    disabled={meeting.status === 'CANCELLED'}
+                    onClick={() => void handleCancel()}
+                  >
+                    Anuluj spotkanie
+                  </Button>
+                </Group>
+              ) : (
+                <Group>
+                  <Button
+                    color="teal"
+                    size="md"
+                    leftSection={<IconCheck size={18} />}
+                    disabled={
+                      meeting.status !== 'OPEN' ||
+                      meeting.isArchived ||
+                      meeting.myDecision === 'ACCEPTED'
+                    }
+                    loading={respond.isPending}
+                    onClick={() => void handleRespond('ACCEPTED')}
+                  >
+                    {meeting.myDecision === 'ACCEPTED'
+                      ? meeting.isArchived
+                        ? 'Brałeś(aś) udział'
+                        : 'Zaakceptowano — bierzesz udział!'
+                      : 'Akceptuj i dołącz'}
+                  </Button>
+                  <Button
+                    color="gray"
+                    variant="light"
+                    size="md"
+                    leftSection={<IconX size={18} />}
+                    disabled={meeting.status === 'CANCELLED' || meeting.isArchived}
+                    loading={respond.isPending}
+                    onClick={() => void handleRespond('REJECTED')}
+                  >
+                    Odrzuć
+                  </Button>
+                </Group>
+              )}
+            </Group>
+
+            <Divider />
+
+            <MeetingCommentsSection
+              comments={meeting.comments}
+              isAuthenticated={Boolean(user)}
+              isSubmitting={createComment.isPending}
+              serverError={createComment.error?.message ?? null}
+              onLoginClick={() => void navigate({ to: '/login' })}
+              onAddComment={async (values) => {
+                await createComment.mutateAsync({
+                  meetingId: meeting.id,
+                  input: values,
+                });
+              }}
+            />
+          </Stack>
+        </Card>
+      </Stack>
+    </Container>
+  );
+}

@@ -1,0 +1,196 @@
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Paper,
+  Stack,
+  Text,
+  Textarea,
+} from '@mantine/core';
+import {
+  IconAlertCircle,
+  IconCheck,
+  IconCrown,
+  IconLock,
+  IconMessageCircle,
+  IconSend,
+} from '@tabler/icons-react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import {
+  createMeetingCommentSchema,
+  type CreateMeetingCommentInput,
+  type MeetingComment,
+} from '@together/shared';
+import { UserAvatar } from '../../components/UserAvatar';
+
+export interface MeetingCommentsSectionProps {
+  comments: MeetingComment[];
+  isAuthenticated: boolean;
+  onAddComment: (values: CreateMeetingCommentInput) => void | Promise<void>;
+  onLoginClick?: () => void;
+  isSubmitting?: boolean;
+  serverError?: string | null;
+}
+
+function formatCommentDatePl(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('pl-PL', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+export function MeetingCommentsSection({
+  comments,
+  isAuthenticated,
+  onAddComment,
+  onLoginClick,
+  isSubmitting = false,
+  serverError = null,
+}: MeetingCommentsSectionProps) {
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<CreateMeetingCommentInput>({
+    resolver: zodResolver(createMeetingCommentSchema),
+    defaultValues: {
+      content: '',
+    },
+  });
+
+  const handleFormSubmit = async (values: CreateMeetingCommentInput) => {
+    await onAddComment(values);
+    reset();
+  };
+
+  return (
+    <Stack gap="md">
+      <Group gap={8}>
+        <IconMessageCircle size={18} color="var(--mantine-color-teal-6)" />
+        <Text fw={700} size="md">
+          Komentarze ({comments.length})
+        </Text>
+      </Group>
+
+      {comments.length === 0 ? (
+        <Paper withBorder p="md" radius="md" bg="gray.0">
+          <Text size="sm" c="dimmed">
+            Brak komentarzy. Masz pytanie o miejsce zbiórki lub szczegóły? Napisz pierwszy komentarz!
+          </Text>
+        </Paper>
+      ) : (
+        <Stack gap="sm">
+          {comments.map((comment) => (
+            <Paper key={comment.id} withBorder p="md" radius="md">
+              <Stack gap={6}>
+                <Group justify="space-between" align="center" wrap="nowrap">
+                  <Group gap="xs" wrap="wrap">
+                    <UserAvatar
+                      name={comment.authorName}
+                      avatarUrl={comment.authorAvatarUrl}
+                      size="sm"
+                      color={
+                        comment.authorRole === 'CREATOR'
+                          ? 'grape'
+                          : comment.authorRole === 'PARTICIPANT'
+                            ? 'teal'
+                            : 'gray'
+                      }
+                    />
+
+                    <Text fw={600} size="sm">
+                      {comment.authorName}
+                    </Text>
+
+                    {comment.authorRole === 'CREATOR' && (
+                      <Badge
+                        color="grape"
+                        variant="light"
+                        size="sm"
+                        leftSection={<IconCrown size={12} />}
+                      >
+                        założyciel
+                      </Badge>
+                    )}
+
+                    {comment.authorRole === 'PARTICIPANT' && (
+                      <Badge
+                        color="teal"
+                        variant="light"
+                        size="sm"
+                        leftSection={<IconCheck size={12} />}
+                      >
+                        bierze udział
+                      </Badge>
+                    )}
+                  </Group>
+
+                  <Text size="xs" c="dimmed">
+                    {formatCommentDatePl(comment.createdAt)}
+                  </Text>
+                </Group>
+
+                <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>
+                  {comment.content}
+                </Text>
+              </Stack>
+            </Paper>
+          ))}
+        </Stack>
+      )}
+
+      {isAuthenticated ? (
+        <form onSubmit={handleSubmit(handleFormSubmit)} noValidate>
+          <Stack gap="xs">
+            {serverError && (
+              <Alert color="red" icon={<IconAlertCircle size={16} />} variant="light">
+                {serverError}
+              </Alert>
+            )}
+
+            <Textarea
+              label="Dodaj komentarz"
+              placeholder="Napisz wiadomość do organizatora i innych osób..."
+              minRows={2}
+              autosize
+              error={errors.content?.message}
+              {...register('content')}
+            />
+
+            <Group justify="flex-end">
+              <Button
+                type="submit"
+                color="teal"
+                size="sm"
+                loading={isSubmitting}
+                leftSection={<IconSend size={15} />}
+              >
+                Dodaj komentarz
+              </Button>
+            </Group>
+          </Stack>
+        </form>
+      ) : (
+        <Alert color="gray" variant="light" icon={<IconLock size={16} />}>
+          <Group justify="space-between" align="center">
+            <Text size="sm">Zaloguj się, aby dodać komentarz pod tym spotkaniem.</Text>
+            {onLoginClick && (
+              <Button size="xs" color="teal" onClick={onLoginClick}>
+                Zaloguj się
+              </Button>
+            )}
+          </Group>
+        </Alert>
+      )}
+    </Stack>
+  );
+}

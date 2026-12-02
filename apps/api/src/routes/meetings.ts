@@ -1,0 +1,966 @@
+import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
+import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import {
+  createMeetingCommentSchema,
+  createMeetingSchema,
+  haversineDistanceKm,
+  isMeetingArchived,
+  isWithinRadiusKm,
+  listMeetingsQuerySchema,
+  meetingCommentSchema,
+  meetingDetailsSchema,
+  meetingSummarySchema,
+  respondToMeetingSchema,
+  updateMeetingSchema,
+  type CommentAuthorRole,
+  type MeetingComment,
+  type MeetingDetails,
+  type MeetingSummary,
+} from '@together/shared';
+import { meetingComments, meetingResponses, meetings, users } from '../db/schema.js';
+import { buildAvatarUrl } from '../lib/avatar.js';
+import { requireAuthMiddleware } from '../lib/jwt.js';
+import {
+  notifyCreatorOnJoin,
+  notifyNearbyUsers,
+  notifyParticipantsOnUpdate,
+} from '../services/meetingNotifications.js';
+import type { AppBindings } from '../types.js';
+
+const errorSchema = z.object({
+  error: z.string(),
+  message: z.string(),
+});
+
+const meetingIdParamSchema = z.object({
+  id: z.string().min(1),
+});
+
+const listMeetingsRoute = createRoute({
+  method: 'get',
+  path: '/',
+  tags: ['Meetings'],
+  summary: 'Lista spotkań (z opcjonalnym filtrem lokalizacji, promienia i trybu)',
+  request: {
+    query: listMeetingsQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Lista spotkań',
+      content: {
+        'application/json': {
+          schema: z.object({
+            meetings: z.array(meetingSummarySchema),
+          }),
+        },
+      },
+    },
+  },
+});
+
+const getMeetingRoute = createRoute({
+  method: 'get',
+  path: '/{id}',
+  tags: ['Meetings'],
+  summary: 'Szczegóły spotkania wraz z listą uczestników',
+  request: {
+    params: meetingIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: 'Szczegóły spotkania',
+      content: { 'application/json': { schema: meetingDetailsSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const createMeetingRoute = createRoute({
+  method: 'post',
+  path: '/',
+  tags: ['Meetings'],
+  summary: 'Utworzenie nowego spotkania i powiadomienie użytkowników w okolicy',
+  middleware: [requireAuthMiddleware],
+  request: {
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createMeetingSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Spotkanie utworzone',
+      content: { 'application/json': { schema: meetingDetailsSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const respondToMeetingRoute = createRoute({
+  method: 'post',
+  path: '/{id}/respond',
+  tags: ['Meetings'],
+  summary: 'Akceptacja lub odrzucenie spotkania przez zalogowanego użytkownika',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: respondToMeetingSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Zaktualizowane szczegóły spotkania',
+      content: { 'application/json': { schema: meetingDetailsSchema } },
+    },
+    400: {
+      description: 'Nieprawidłowa operacja (np. własne spotkanie lub anulowane)',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    409: {
+      description: 'Brak wolnych miejsc na spotkanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const cancelMeetingRoute = createRoute({
+  method: 'delete',
+  path: '/{id}',
+  tags: ['Meetings'],
+  summary: 'Anulowanie spotkania przez jego twórcę',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: 'Spotkanie anulowane',
+      content: {
+        'application/json': { schema: z.object({ ok: z.boolean() }) },
+      },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    403: {
+      description: 'Brak uprawnień',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const updateMeetingRoute = createRoute({
+  method: 'patch',
+  path: '/{id}',
+  tags: ['Meetings'],
+  summary: 'Edycja spotkania przez jego twórcę',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateMeetingSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Zaktualizowane szczegóły spotkania',
+      content: { 'application/json': { schema: meetingDetailsSchema } },
+    },
+    400: {
+      description: 'Nieprawidłowa operacja (np. limit mniejszy niż liczba uczestników lub spotkanie anulowane)',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    403: {
+      description: 'Tylko twórca może edytować spotkanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const listCommentsRoute = createRoute({
+  method: 'get',
+  path: '/{id}/comments',
+  tags: ['Meetings'],
+  summary: 'Lista komentarzy pod spotkaniem wraz z rolą autora (założyciel / bierze udział)',
+  request: {
+    params: meetingIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: 'Lista komentarzy',
+      content: {
+        'application/json': {
+          schema: z.object({
+            comments: z.array(meetingCommentSchema),
+          }),
+        },
+      },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const createCommentRoute = createRoute({
+  method: 'post',
+  path: '/{id}/comments',
+  tags: ['Meetings'],
+  summary: 'Dodanie komentarza do spotkania przez zalogowanego użytkownika',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createMeetingCommentSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Komentarz został dodany',
+      content: { 'application/json': { schema: meetingCommentSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+export interface MeetingsRouterOptions {
+  awaitNotifications?: boolean;
+}
+
+export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
+  const router = new OpenAPIHono<AppBindings>();
+
+  async function buildMeetingDetails(
+    db: AppBindings['Variables']['db'],
+    meetingId: string,
+    currentUser: AppBindings['Variables']['user'],
+  ): Promise<MeetingDetails | null> {
+    const row = await db
+      .select({
+        meeting: meetings,
+        creatorName: users.displayName,
+      })
+      .from(meetings)
+      .innerJoin(users, eq(meetings.creatorId, users.id))
+      .where(eq(meetings.id, meetingId))
+      .get();
+
+    if (!row) return null;
+
+    const responses = await db
+      .select({
+        userId: meetingResponses.userId,
+        decision: meetingResponses.decision,
+        createdAt: meetingResponses.createdAt,
+        displayName: users.displayName,
+        avatarUpdatedAt: users.avatarUpdatedAt,
+      })
+      .from(meetingResponses)
+      .innerJoin(users, eq(meetingResponses.userId, users.id))
+      .where(eq(meetingResponses.meetingId, meetingId))
+      .all();
+
+    const participants = responses
+      .filter((r) => r.decision === 'ACCEPTED')
+      .map((r) => ({
+        userId: r.userId,
+        displayName: r.displayName,
+        avatarUrl: buildAvatarUrl(r.userId, r.avatarUpdatedAt),
+        joinedAt: r.createdAt,
+      }));
+
+    const acceptedUserIds = new Set(participants.map((p) => p.userId));
+
+    const commentRows = await db
+      .select({
+        comment: meetingComments,
+        authorName: users.displayName,
+        authorAvatarUpdatedAt: users.avatarUpdatedAt,
+      })
+      .from(meetingComments)
+      .innerJoin(users, eq(meetingComments.authorId, users.id))
+      .where(eq(meetingComments.meetingId, meetingId))
+      .orderBy(asc(meetingComments.createdAt))
+      .all();
+
+    const comments: MeetingComment[] = commentRows.map((cRow) => {
+      const authorRole: CommentAuthorRole =
+        cRow.comment.authorId === row.meeting.creatorId
+          ? 'CREATOR'
+          : acceptedUserIds.has(cRow.comment.authorId)
+            ? 'PARTICIPANT'
+            : 'NONE';
+
+      return {
+        id: cRow.comment.id,
+        meetingId: cRow.comment.meetingId,
+        authorId: cRow.comment.authorId,
+        authorName: cRow.authorName,
+        authorAvatarUrl: buildAvatarUrl(cRow.comment.authorId, cRow.authorAvatarUpdatedAt),
+        authorRole,
+        content: cRow.comment.content,
+        createdAt: cRow.comment.createdAt,
+      };
+    });
+
+    const myResponse = currentUser
+      ? responses.find((r) => r.userId === currentUser.id)
+      : undefined;
+
+    const distanceKm =
+      currentUser && currentUser.homeLat !== null && currentUser.homeLng !== null
+        ? haversineDistanceKm(
+            { lat: currentUser.homeLat, lng: currentUser.homeLng },
+            { lat: row.meeting.lat, lng: row.meeting.lng },
+          )
+        : null;
+
+    return {
+      id: row.meeting.id,
+      creatorId: row.meeting.creatorId,
+      creatorName: row.creatorName,
+      title: row.meeting.title,
+      description: row.meeting.description,
+      mode: row.meeting.mode,
+      startsAt: row.meeting.startsAt,
+      durationMinutes: row.meeting.durationMinutes ?? null,
+      lat: row.meeting.lat,
+      lng: row.meeting.lng,
+      locationName: row.meeting.locationName,
+      maxParticipants: row.meeting.maxParticipants ?? null,
+      acceptedCount: participants.length,
+      status: row.meeting.status,
+      isArchived: isMeetingArchived(row.meeting),
+      distanceKm,
+      myDecision: myResponse?.decision ?? null,
+      isCreator: currentUser?.id === row.meeting.creatorId,
+      createdAt: row.meeting.createdAt,
+      participants,
+      comments,
+    };
+  }
+
+  router.openapi(listMeetingsRoute, async (c) => {
+    const query = c.req.valid('query');
+    const db = c.get('db');
+    const currentUser = c.get('user');
+
+    const conditions = [ne(meetings.status, 'CANCELLED')];
+    if (query.mode) {
+      conditions.push(eq(meetings.mode, query.mode));
+    }
+    if (query.mine && currentUser) {
+      conditions.push(eq(meetings.creatorId, currentUser.id));
+    }
+
+    const rows = await db
+      .select({
+        meeting: meetings,
+        creatorName: users.displayName,
+      })
+      .from(meetings)
+      .innerJoin(users, eq(meetings.creatorId, users.id))
+      .where(and(...conditions))
+      .orderBy(desc(meetings.createdAt))
+      .all();
+
+    const meetingIds = rows.map((r) => r.meeting.id);
+    const allResponses =
+      meetingIds.length > 0
+        ? await db
+            .select()
+            .from(meetingResponses)
+            .where(inArray(meetingResponses.meetingId, meetingIds))
+            .all()
+        : [];
+
+    const acceptedCountMap = new Map<string, number>();
+    const myDecisionMap = new Map<string, 'ACCEPTED' | 'REJECTED'>();
+
+    for (const resp of allResponses) {
+      if (resp.decision === 'ACCEPTED') {
+        acceptedCountMap.set(resp.meetingId, (acceptedCountMap.get(resp.meetingId) ?? 0) + 1);
+      }
+      if (currentUser && resp.userId === currentUser.id) {
+        myDecisionMap.set(resp.meetingId, resp.decision);
+      }
+    }
+
+    const refLat = query.lat ?? currentUser?.homeLat ?? null;
+    const refLng = query.lng ?? currentUser?.homeLng ?? null;
+    const refCoords =
+      refLat !== null && refLng !== null ? { lat: refLat, lng: refLng } : null;
+
+    const now = new Date();
+    const result: MeetingSummary[] = [];
+
+    for (const row of rows) {
+      const isCreator = currentUser?.id === row.meeting.creatorId;
+      const myDecision = myDecisionMap.get(row.meeting.id) ?? null;
+      const archived = isMeetingArchived(row.meeting, now);
+
+      if (query.participating) {
+        if (!currentUser || (!isCreator && myDecision !== 'ACCEPTED')) {
+          continue;
+        }
+      } else if (!query.includeRejected && !query.mine && myDecision === 'REJECTED') {
+        continue;
+      }
+
+      if (!query.includeArchived && !query.participating && archived) {
+        continue;
+      }
+
+      const meetingCoords = { lat: row.meeting.lat, lng: row.meeting.lng };
+      const distanceKm = refCoords
+        ? haversineDistanceKm(refCoords, meetingCoords)
+        : null;
+
+      if (
+        refCoords &&
+        query.radiusKm !== undefined &&
+        !isWithinRadiusKm(refCoords, meetingCoords, query.radiusKm)
+      ) {
+        continue;
+      }
+
+      result.push({
+        id: row.meeting.id,
+        creatorId: row.meeting.creatorId,
+        creatorName: row.creatorName,
+        title: row.meeting.title,
+        description: row.meeting.description,
+        mode: row.meeting.mode,
+        startsAt: row.meeting.startsAt,
+        durationMinutes: row.meeting.durationMinutes ?? null,
+        lat: row.meeting.lat,
+        lng: row.meeting.lng,
+        locationName: row.meeting.locationName,
+        maxParticipants: row.meeting.maxParticipants ?? null,
+        acceptedCount: acceptedCountMap.get(row.meeting.id) ?? 0,
+        status: row.meeting.status,
+        isArchived: archived,
+        distanceKm,
+        myDecision,
+        isCreator,
+        createdAt: row.meeting.createdAt,
+      });
+    }
+
+    result.sort((a, b) => {
+      if (a.isArchived !== b.isArchived) {
+        return a.isArchived ? 1 : -1;
+      }
+      if (!a.isArchived && a.mode !== b.mode) {
+        return a.mode === 'NOW' ? -1 : 1;
+      }
+      if (!a.isArchived && a.distanceKm !== null && b.distanceKm !== null) {
+        return a.distanceKm - b.distanceKm;
+      }
+      return new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime();
+    });
+
+    return c.json({ meetings: result }, 200);
+  });
+
+  router.openapi(getMeetingRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const details = await buildMeetingDetails(c.get('db'), id, c.get('user'));
+    if (!details) {
+      return c.json(
+        { error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' },
+        404,
+      );
+    }
+    return c.json(details, 200);
+  });
+
+  router.openapi(createMeetingRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const body = c.req.valid('json');
+    const db = c.get('db');
+    const now = new Date().toISOString();
+    const id = crypto.randomUUID();
+    const startsAt = body.mode === 'NOW' ? now : (body.startsAt ?? now);
+
+    const newMeeting = {
+      id,
+      creatorId: user.id,
+      title: body.title,
+      description: body.description ?? '',
+      mode: body.mode,
+      startsAt,
+      durationMinutes: body.durationMinutes ?? null,
+      lat: body.lat,
+      lng: body.lng,
+      locationName: body.locationName,
+      maxParticipants: body.maxParticipants ?? null,
+      status: 'OPEN' as const,
+      createdAt: now,
+    };
+
+    await db.insert(meetings).values(newMeeting);
+
+    const notificationTask = notifyNearbyUsers({
+      db,
+      emailService: c.get('emailService'),
+      meeting: newMeeting,
+      creatorName: user.displayName,
+      appUrl: c.env.APP_URL || 'http://localhost:5173',
+    });
+
+    if (options.awaitNotifications) {
+      await notificationTask;
+    } else {
+      try {
+        c.executionCtx.waitUntil(notificationTask);
+      } catch {
+        await notificationTask;
+      }
+    }
+
+    const details = await buildMeetingDetails(db, id, user);
+    if (!details) {
+      throw new Error('Failed to load newly created meeting');
+    }
+
+    return c.json(details, 201);
+  });
+
+  router.openapi(respondToMeetingRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const { decision } = c.req.valid('json');
+    const db = c.get('db');
+
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+    if (!meeting) {
+      return c.json(
+        { error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' },
+        404,
+      );
+    }
+
+    if (meeting.status === 'CANCELLED') {
+      return c.json(
+        { error: 'MEETING_CANCELLED', message: 'To spotkanie zostało anulowane.' },
+        400,
+      );
+    }
+
+    if (meeting.creatorId === user.id) {
+      return c.json(
+        {
+          error: 'CREATOR_CANNOT_RESPOND',
+          message: 'Jesteś twórcą tego spotkania.',
+        },
+        400,
+      );
+    }
+
+    const existing = await db
+      .select()
+      .from(meetingResponses)
+      .where(
+        and(
+          eq(meetingResponses.meetingId, id),
+          eq(meetingResponses.userId, user.id),
+        ),
+      )
+      .get();
+
+    const acceptedRows = await db
+      .select({ id: meetingResponses.id })
+      .from(meetingResponses)
+      .where(
+        and(
+          eq(meetingResponses.meetingId, id),
+          eq(meetingResponses.decision, 'ACCEPTED'),
+        ),
+      )
+      .all();
+
+    let acceptedCount = acceptedRows.length;
+    let newlyAccepted = false;
+
+    if (decision === 'ACCEPTED') {
+      if (existing?.decision === 'ACCEPTED') {
+        const details = await buildMeetingDetails(db, id, user);
+        return c.json(details!, 200);
+      }
+
+      if (
+        meeting.maxParticipants !== null &&
+        acceptedCount >= meeting.maxParticipants
+      ) {
+        return c.json(
+          {
+            error: 'MEETING_FULL',
+            message: 'Wszystkie miejsca na to spotkanie są już zajęte.',
+          },
+          409,
+        );
+      }
+
+      const now = new Date().toISOString();
+      if (existing) {
+        await db
+          .update(meetingResponses)
+          .set({ decision: 'ACCEPTED', createdAt: now })
+          .where(eq(meetingResponses.id, existing.id));
+      } else {
+        await db.insert(meetingResponses).values({
+          id: crypto.randomUUID(),
+          meetingId: id,
+          userId: user.id,
+          decision: 'ACCEPTED',
+          createdAt: now,
+        });
+      }
+
+      acceptedCount += 1;
+      newlyAccepted = true;
+
+      if (
+        meeting.maxParticipants !== null &&
+        acceptedCount >= meeting.maxParticipants
+      ) {
+        await db
+          .update(meetings)
+          .set({ status: 'FULL' })
+          .where(eq(meetings.id, id));
+      }
+    } else {
+      const now = new Date().toISOString();
+      if (existing) {
+        await db
+          .update(meetingResponses)
+          .set({ decision: 'REJECTED', createdAt: now })
+          .where(eq(meetingResponses.id, existing.id));
+
+        if (existing.decision === 'ACCEPTED') {
+          acceptedCount = Math.max(0, acceptedCount - 1);
+          if (meeting.status === 'FULL') {
+            await db
+              .update(meetings)
+              .set({ status: 'OPEN' })
+              .where(eq(meetings.id, id));
+          }
+        }
+      } else {
+        await db.insert(meetingResponses).values({
+          id: crypto.randomUUID(),
+          meetingId: id,
+          userId: user.id,
+          decision: 'REJECTED',
+          createdAt: now,
+        });
+      }
+    }
+
+    if (newlyAccepted) {
+      const notifyTask = notifyCreatorOnJoin({
+        db,
+        emailService: c.get('emailService'),
+        meeting,
+        participantName: user.displayName,
+        acceptedCount,
+        appUrl: c.env.APP_URL || 'http://localhost:5173',
+      });
+
+      if (options.awaitNotifications) {
+        await notifyTask;
+      } else {
+        try {
+          c.executionCtx.waitUntil(notifyTask);
+        } catch {
+          await notifyTask;
+        }
+      }
+    }
+
+    const details = await buildMeetingDetails(db, id, user);
+    return c.json(details!, 200);
+  });
+
+  router.openapi(cancelMeetingRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const db = c.get('db');
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+
+    if (!meeting) {
+      return c.json(
+        { error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' },
+        404,
+      );
+    }
+
+    if (meeting.creatorId !== user.id) {
+      return c.json(
+        { error: 'FORBIDDEN', message: 'Tylko twórca może anulować spotkanie.' },
+        403,
+      );
+    }
+
+    await db
+      .update(meetings)
+      .set({ status: 'CANCELLED' })
+      .where(eq(meetings.id, id));
+
+    return c.json({ ok: true }, 200);
+  });
+
+  router.openapi(updateMeetingRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const body = c.req.valid('json');
+    const db = c.get('db');
+
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+    if (!meeting) {
+      return c.json(
+        { error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' },
+        404,
+      );
+    }
+
+    if (meeting.creatorId !== user.id) {
+      return c.json(
+        { error: 'FORBIDDEN', message: 'Tylko twórca może edytować spotkanie.' },
+        403,
+      );
+    }
+
+    if (meeting.status === 'CANCELLED') {
+      return c.json(
+        {
+          error: 'MEETING_CANCELLED',
+          message: 'Nie można edytować anulowanego spotkania.',
+        },
+        400,
+      );
+    }
+
+    const acceptedRows = await db
+      .select({ id: meetingResponses.id })
+      .from(meetingResponses)
+      .where(
+        and(
+          eq(meetingResponses.meetingId, id),
+          eq(meetingResponses.decision, 'ACCEPTED'),
+        ),
+      )
+      .all();
+
+    const acceptedCount = acceptedRows.length;
+    const nextMaxParticipants = body.maxParticipants ?? null;
+
+    if (nextMaxParticipants !== null && nextMaxParticipants < acceptedCount) {
+      return c.json(
+        {
+          error: 'INVALID_MAX_PARTICIPANTS',
+          message: `Limit uczestników nie może być mniejszy niż aktualna liczba zapisanych osób (${acceptedCount}).`,
+        },
+        400,
+      );
+    }
+
+    const nextStartsAt =
+      body.mode === 'NOW'
+        ? meeting.mode === 'NOW'
+          ? meeting.startsAt
+          : new Date().toISOString()
+        : (body.startsAt ?? meeting.startsAt);
+
+    const nextStatus =
+      nextMaxParticipants !== null && acceptedCount >= nextMaxParticipants
+        ? ('FULL' as const)
+        : ('OPEN' as const);
+
+    const updatedMeeting = {
+      ...meeting,
+      title: body.title,
+      description: body.description ?? '',
+      mode: body.mode,
+      startsAt: nextStartsAt,
+      durationMinutes: body.durationMinutes ?? null,
+      lat: body.lat,
+      lng: body.lng,
+      locationName: body.locationName,
+      maxParticipants: nextMaxParticipants,
+      status: nextStatus,
+    };
+
+    await db
+      .update(meetings)
+      .set({
+        title: updatedMeeting.title,
+        description: updatedMeeting.description,
+        mode: updatedMeeting.mode,
+        startsAt: updatedMeeting.startsAt,
+        durationMinutes: updatedMeeting.durationMinutes,
+        lat: updatedMeeting.lat,
+        lng: updatedMeeting.lng,
+        locationName: updatedMeeting.locationName,
+        maxParticipants: updatedMeeting.maxParticipants,
+        status: updatedMeeting.status,
+      })
+      .where(eq(meetings.id, id));
+
+    if (acceptedCount > 0) {
+      const notifyTask = notifyParticipantsOnUpdate({
+        db,
+        emailService: c.get('emailService'),
+        meeting: updatedMeeting,
+        creatorName: user.displayName,
+        appUrl: c.env.APP_URL || 'http://localhost:5173',
+      });
+
+      if (options.awaitNotifications) {
+        await notifyTask;
+      } else {
+        try {
+          c.executionCtx.waitUntil(notifyTask);
+        } catch {
+          await notifyTask;
+        }
+      }
+    }
+
+    const details = await buildMeetingDetails(db, id, user);
+    return c.json(details!, 200);
+  });
+
+  router.openapi(listCommentsRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const details = await buildMeetingDetails(c.get('db'), id, c.get('user'));
+    if (!details) {
+      return c.json(
+        { error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' },
+        404,
+      );
+    }
+    return c.json({ comments: details.comments }, 200);
+  });
+
+  router.openapi(createCommentRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const body = c.req.valid('json');
+    const db = c.get('db');
+
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+    if (!meeting) {
+      return c.json(
+        { error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' },
+        404,
+      );
+    }
+
+    const now = new Date().toISOString();
+    const commentId = crypto.randomUUID();
+
+    await db.insert(meetingComments).values({
+      id: commentId,
+      meetingId: id,
+      authorId: user.id,
+      content: body.content,
+      createdAt: now,
+    });
+
+    let authorRole: CommentAuthorRole = 'NONE';
+    if (meeting.creatorId === user.id) {
+      authorRole = 'CREATOR';
+    } else {
+      const responseRow = await db
+        .select({ decision: meetingResponses.decision })
+        .from(meetingResponses)
+        .where(
+          and(
+            eq(meetingResponses.meetingId, id),
+            eq(meetingResponses.userId, user.id),
+          ),
+        )
+        .get();
+      if (responseRow?.decision === 'ACCEPTED') {
+        authorRole = 'PARTICIPANT';
+      }
+    }
+
+    return c.json(
+      {
+        id: commentId,
+        meetingId: id,
+        authorId: user.id,
+        authorName: user.displayName,
+        authorAvatarUrl: user.avatarUrl,
+        authorRole,
+        content: body.content,
+        createdAt: now,
+      },
+      201,
+    );
+  });
+
+  return router;
+}

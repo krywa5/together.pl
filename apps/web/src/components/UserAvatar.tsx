@@ -1,0 +1,16 @@
+import { Avatar, type AvatarProps } from '@mantine/core';
+import { resolveApiUrl } from '../api/client';
+
+export interface UserAvatarProps extends Omit<AvatarProps, 'src' | 'children'> {
+  name: string;
+  avatarUrl?: string | null;
+}
+
+/** User avatar with uploaded image, falling back to initials. */
+export function UserAvatar({ name, avatarUrl, ...props }: UserAvatarProps) {
+  return (
+    <Avatar src={resolveApiUrl(avatarUrl)} alt={name} radius="xl" {...props}>
+      {name.slice(0, 2).toUpperCase()}
+    </Avatar>
+  );
+}

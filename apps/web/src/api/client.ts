@@ -1,0 +1,218 @@
+import type {
+  AuthResponse,
+  ChangePasswordInput,
+  CreateMeetingCommentInput,
+  CreateMeetingInput,
+  LoginInput,
+  MeetingComment,
+  MeetingDecision,
+  MeetingDetails,
+  MeetingMode,
+  MeetingSummary,
+  RegisterInput,
+  UpdateMeetingInput,
+  UpdateProfileInput,
+  UpdateSettingsInput,
+  UserProfile,
+} from '@together/shared';
+
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+
+/** Resolves API-relative URLs (e.g. avatar URLs returned by the API) against the API base URL. */
+export function resolveApiUrl(path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (/^(https?:|data:|blob:)/.test(path)) return path;
+  return `${API_BASE_URL}${path}`;
+}
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
+
+  const text = await response.text();
+  const data = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      typeof data?.error === 'string' ? data.error : 'UNKNOWN_ERROR',
+      typeof data?.message === 'string'
+        ? data.message
+        : `Błąd zapytania HTTP ${response.status}`,
+    );
+  }
+
+  return data as T;
+}
+
+export interface ListMeetingsParams {
+  lat?: number;
+  lng?: number;
+  radiusKm?: number;
+  mode?: MeetingMode;
+  includeRejected?: boolean;
+  includeArchived?: boolean;
+  participating?: boolean;
+  mine?: boolean;
+}
+
+export interface DevEmailLog {
+  id: string;
+  toEmail: string;
+  subject: string;
+  bodyText: string;
+  kind: 'NEARBY_MEETING' | 'PARTICIPANT_JOINED';
+  status: 'LOGGED' | 'SENT' | 'FAILED';
+  error: string | null;
+  createdAt: string;
+}
+
+export const apiClient = {
+  register(input: RegisterInput): Promise<AuthResponse> {
+    return request<AuthResponse>('/api/v1/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  login(input: LoginInput): Promise<AuthResponse> {
+    return request<AuthResponse>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  logout(): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/api/v1/auth/logout', {
+      method: 'POST',
+    });
+  },
+
+  async getMe(): Promise<UserProfile | null> {
+    try {
+      return await request<UserProfile>('/api/v1/auth/me');
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        return null;
+      }
+      throw error;
+    }
+  },
+
+  updateSettings(input: UpdateSettingsInput): Promise<UserProfile> {
+    return request<UserProfile>('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateProfile(input: UpdateProfileInput): Promise<UserProfile> {
+    return request<UserProfile>('/api/v1/users/me/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  changePassword(input: ChangePasswordInput): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/api/v1/users/me/password', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  uploadAvatar(dataUrl: string): Promise<UserProfile> {
+    return request<UserProfile>('/api/v1/users/me/avatar', {
+      method: 'PUT',
+      body: JSON.stringify({ dataUrl }),
+    });
+  },
+
+  deleteAvatar(): Promise<UserProfile> {
+    return request<UserProfile>('/api/v1/users/me/avatar', {
+      method: 'DELETE',
+    });
+  },
+
+  listMeetings(params: ListMeetingsParams = {}): Promise<{ meetings: MeetingSummary[] }> {
+    const search = new URLSearchParams();
+    if (params.lat !== undefined) search.set('lat', String(params.lat));
+    if (params.lng !== undefined) search.set('lng', String(params.lng));
+    if (params.radiusKm !== undefined) search.set('radiusKm', String(params.radiusKm));
+    if (params.mode) search.set('mode', params.mode);
+    if (params.includeRejected) search.set('includeRejected', 'true');
+    if (params.includeArchived) search.set('includeArchived', 'true');
+    if (params.participating) search.set('participating', 'true');
+    if (params.mine) search.set('mine', 'true');
+    const qs = search.toString();
+    return request<{ meetings: MeetingSummary[] }>(
+      `/api/v1/meetings${qs ? `?${qs}` : ''}`,
+    );
+  },
+
+  getMeeting(id: string): Promise<MeetingDetails> {
+    return request<MeetingDetails>(`/api/v1/meetings/${encodeURIComponent(id)}`);
+  },
+
+  createMeeting(input: CreateMeetingInput): Promise<MeetingDetails> {
+    return request<MeetingDetails>('/api/v1/meetings', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateMeeting(id: string, input: UpdateMeetingInput): Promise<MeetingDetails> {
+    return request<MeetingDetails>(`/api/v1/meetings/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  respondToMeeting(id: string, decision: MeetingDecision): Promise<MeetingDetails> {
+    return request<MeetingDetails>(`/api/v1/meetings/${encodeURIComponent(id)}/respond`, {
+      method: 'POST',
+      body: JSON.stringify({ decision }),
+    });
+  },
+
+  cancelMeeting(id: string): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>(`/api/v1/meetings/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  createMeetingComment(
+    meetingId: string,
+    input: CreateMeetingCommentInput,
+  ): Promise<MeetingComment> {
+    return request<MeetingComment>(
+      `/api/v1/meetings/${encodeURIComponent(meetingId)}/comments`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  listDevEmails(): Promise<{ emails: DevEmailLog[] }> {
+    return request<{ emails: DevEmailLog[] }>('/api/v1/dev/emails');
+  },
+};
