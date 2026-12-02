@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import {
   AppShell,
-  Badge,
   Button,
   Container,
   Group,
@@ -10,7 +9,6 @@ import {
   UnstyledButton,
 } from '@mantine/core';
 import {
-  IconBell,
   IconCalendarCheck,
   IconCompass,
   IconLogout,
@@ -95,20 +93,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 >
                   Dodaj spotkanie
                 </Button>
-                {user && (
-                  <Button
-                    component={Link}
-                    to="/settings"
-                    variant={pathname === '/settings' ? 'light' : 'subtle'}
-                    color="teal"
-                    leftSection={<IconBell size={17} />}
-                  >
-                    Powiadomienia
-                    <Badge size="xs" ml={6} color={user.notificationsEnabled ? 'teal' : 'gray'}>
-                      {user.notificationsEnabled ? `${user.notificationRadiusKm} km` : 'wył.'}
-                    </Badge>
-                  </Button>
-                )}
               </Group>
             </Group>
 

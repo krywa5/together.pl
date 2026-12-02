@@ -544,12 +544,13 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
 
     await db.insert(meetings).values(newMeeting);
 
+    const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
     const notificationTask = notifyNearbyUsers({
       db,
       emailService: c.get('emailService'),
       meeting: newMeeting,
       creatorName: user.displayName,
-      appUrl: c.env.APP_URL || 'http://localhost:5173',
+      appUrl,
     });
 
     if (options.awaitNotifications) {
@@ -706,13 +707,14 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
     }
 
     if (newlyAccepted) {
+      const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
       const notifyTask = notifyCreatorOnJoin({
         db,
         emailService: c.get('emailService'),
         meeting,
         participantName: user.displayName,
         acceptedCount,
-        appUrl: c.env.APP_URL || 'http://localhost:5173',
+        appUrl,
       });
 
       if (options.awaitNotifications) {
@@ -864,12 +866,13 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       .where(eq(meetings.id, id));
 
     if (acceptedCount > 0) {
+      const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
       const notifyTask = notifyParticipantsOnUpdate({
         db,
         emailService: c.get('emailService'),
         meeting: updatedMeeting,
         creatorName: user.displayName,
-        appUrl: c.env.APP_URL || 'http://localhost:5173',
+        appUrl,
       });
 
       if (options.awaitNotifications) {

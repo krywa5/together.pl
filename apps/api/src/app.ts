@@ -36,9 +36,11 @@ export function createApp(options: CreateAppOptions = {}) {
     '/api/*',
     cors({
       origin: (origin, c) => {
-        const allowed = c.env.APP_URL || 'http://localhost:5173';
+        const requestOrigin = new URL(c.req.url).origin;
+        const allowed = c.env.APP_URL || requestOrigin;
         if (!origin) return allowed;
         if (
+          origin === requestOrigin ||
           origin === allowed ||
           origin.startsWith('http://localhost:') ||
           origin.startsWith('http://127.0.0.1:')
