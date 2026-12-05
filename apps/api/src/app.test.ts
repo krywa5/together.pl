@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createApp } from './app.js';
+import { createDb } from './db/index.js';
 import type { EmailMessage, EmailService } from './services/email.js';
+import { sendUpcomingMeetingReminders } from './services/meetingNotifications.js';
 import { createInMemoryD1 } from './test/inMemoryD1.js';
 import type { Env } from './types.js';
 
@@ -1277,5 +1279,76 @@ describe('together.pl API integration tests', () => {
     const commentEmails = emailService.sent.filter((e) => e.kind === 'NEW_COMMENT');
     expect(commentEmails.map((e) => e.to)).toEqual(['comm-host@together.pl']);
     expect(commentEmails[0]?.text).toContain('Będę za 5 minut!');
+  });
+
+  it('sends 1h meeting reminders once to creator and accepted participants', async () => {
+    const host = await registerUser('rem-host@together.pl', 'Marek');
+    const guest = await registerUser('rem-guest@together.pl', 'Beata');
+
+    const now = new Date('2026-12-10T12:00:00.000Z');
+    const in45Min = new Date(now.getTime() + 45 * 60_000).toISOString();
+    const in3Hours = new Date(now.getTime() + 180 * 60_000).toISOString();
+
+    const soonRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({
+        title: 'Bieganie w parku',
+        mode: 'SCHEDULED',
+        category: 'SPORT',
+        startsAt: in45Min,
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Park Skaryszewski',
+      }),
+    });
+    const soonMeeting = (await soonRes.json()) as { id: string };
+
+    await apiRequest(`/api/v1/meetings/${soonMeeting.id}/respond`, {
+      method: 'POST',
+      token: guest.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+
+    // Meeting 3 hours from now should NOT trigger a reminder yet
+    await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({
+        title: 'Wieczorna kolacja',
+        mode: 'SCHEDULED',
+        category: 'COFFEE',
+        startsAt: in3Hours,
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Śródmieście',
+      }),
+    });
+
+    emailService.sent.length = 0;
+
+    const firstRun = await sendUpcomingMeetingReminders({
+      db: createDb(db),
+      emailService,
+      appUrl: env.APP_URL!,
+      now,
+    });
+    expect(firstRun).toEqual({ meetingsReminded: 1, emailsSent: 2 });
+    expect(
+      emailService.sent
+        .filter((e) => e.kind === 'MEETING_REMINDER')
+        .map((e) => e.to)
+        .sort(),
+    ).toEqual(['rem-guest@together.pl', 'rem-host@together.pl']);
+
+    // Second run is idempotent -> 0 new emails
+    emailService.sent.length = 0;
+    const secondRun = await sendUpcomingMeetingReminders({
+      db: createDb(db),
+      emailService,
+      appUrl: env.APP_URL!,
+      now,
+    });
+    expect(secondRun).toEqual({ meetingsReminded: 0, emailsSent: 0 });
   });
 });

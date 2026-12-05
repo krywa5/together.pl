@@ -655,6 +655,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       ageMin: body.ageMin ?? null,
       ageMax: body.ageMax ?? null,
       status: 'OPEN' as const,
+      reminderSentAt: null,
       createdAt: now,
     };
 
@@ -1071,6 +1072,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       ageMin: body.ageMin ?? null,
       ageMax: body.ageMax ?? null,
       status: nextStatus,
+      reminderSentAt:
+        nextStartsAt !== meeting.startsAt ? null : meeting.reminderSentAt,
     };
 
     await db
@@ -1089,6 +1092,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         ageMin: updatedMeeting.ageMin,
         ageMax: updatedMeeting.ageMax,
         status: updatedMeeting.status,
+        reminderSentAt: updatedMeeting.reminderSentAt,
       })
       .where(eq(meetings.id, id));
 

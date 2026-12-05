@@ -69,6 +69,7 @@ export const meetings = sqliteTable(
     status: text('status', { enum: ['OPEN', 'FULL', 'CANCELLED'] })
       .notNull()
       .default('OPEN'),
+    reminderSentAt: text('reminder_sent_at'),
     createdAt: text('created_at').notNull(),
   },
   (table) => [
@@ -208,6 +209,7 @@ export const emailLogs = sqliteTable(
         'PARTICIPANT_LEFT',
         'MEETING_UPDATED',
         'NEW_COMMENT',
+        'MEETING_REMINDER',
         'EMAIL_VERIFICATION',
         'PASSWORD_RESET',
       ],

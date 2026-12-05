@@ -1,4 +1,4 @@
-import { and, eq, gte, isNotNull, lte, ne } from 'drizzle-orm';
+import { and, eq, gt, gte, isNotNull, isNull, lte, ne } from 'drizzle-orm';
 import {
   MAX_NOTIFICATION_RADIUS_KM,
   getBoundingBox,
@@ -6,10 +6,11 @@ import {
   isWithinRadiusKm,
 } from '@together/shared';
 import type { AppDb } from '../db/index.js';
-import { users, meetingResponses, type MeetingRow } from '../db/schema.js';
+import { meetings, meetingResponses, users, type MeetingRow } from '../db/schema.js';
 import { getBlockedUserIds } from '../lib/blocks.js';
 import { parseNotificationCategories } from '../lib/jwt.js';
 import {
+  buildMeetingReminderEmail,
   buildMeetingUpdatedEmail,
   buildNearbyMeetingEmail,
   buildNewCommentEmail,
@@ -266,4 +267,92 @@ export async function notifyOnNewComment(params: {
   }
 
   return recipients.size;
+}
+
+const REMINDER_WINDOW_MINUTES = 65;
+
+export async function sendUpcomingMeetingReminders(params: {
+  db: AppDb;
+  emailService: EmailService;
+  appUrl: string;
+  now?: Date;
+}): Promise<{ meetingsReminded: number; emailsSent: number }> {
+  const { db, emailService, appUrl, now = new Date() } = params;
+  const nowIso = now.toISOString();
+  const windowEndIso = new Date(
+    now.getTime() + REMINDER_WINDOW_MINUTES * 60_000,
+  ).toISOString();
+
+  const dueMeetings = await db
+    .select()
+    .from(meetings)
+    .where(
+      and(
+        eq(meetings.mode, 'SCHEDULED'),
+        ne(meetings.status, 'CANCELLED'),
+        isNull(meetings.reminderSentAt),
+        gt(meetings.startsAt, nowIso),
+        lte(meetings.startsAt, windowEndIso),
+      ),
+    )
+    .all();
+
+  let meetingsReminded = 0;
+  let emailsSent = 0;
+
+  for (const meeting of dueMeetings) {
+    const creator = await db
+      .select({
+        id: users.id,
+        email: users.email,
+        displayName: users.displayName,
+      })
+      .from(users)
+      .where(eq(users.id, meeting.creatorId))
+      .get();
+
+    const participants = await db
+      .select({
+        id: users.id,
+        email: users.email,
+        displayName: users.displayName,
+      })
+      .from(meetingResponses)
+      .innerJoin(users, eq(meetingResponses.userId, users.id))
+      .where(
+        and(
+          eq(meetingResponses.meetingId, meeting.id),
+          eq(meetingResponses.decision, 'ACCEPTED'),
+        ),
+      )
+      .all();
+
+    const recipients = new Map<string, { email: string; displayName: string }>();
+    for (const person of [...(creator ? [creator] : []), ...participants]) {
+      recipients.set(person.id, { email: person.email, displayName: person.displayName });
+    }
+
+    for (const recipient of recipients.values()) {
+      await emailService.send(
+        buildMeetingReminderEmail({
+          recipientEmail: recipient.email,
+          recipientName: recipient.displayName,
+          meetingId: meeting.id,
+          title: meeting.title,
+          locationName: meeting.locationName,
+          startsAt: meeting.startsAt,
+          appUrl,
+        }),
+      );
+      emailsSent += 1;
+    }
+
+    await db
+      .update(meetings)
+      .set({ reminderSentAt: nowIso })
+      .where(eq(meetings.id, meeting.id));
+    meetingsReminded += 1;
+  }
+
+  return { meetingsReminded, emailsSent };
 }

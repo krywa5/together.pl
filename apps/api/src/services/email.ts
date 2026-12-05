@@ -10,6 +10,7 @@ export type EmailKind =
   | 'PARTICIPANT_LEFT'
   | 'MEETING_UPDATED'
   | 'NEW_COMMENT'
+  | 'MEETING_REMINDER'
   | 'EMAIL_VERIFICATION'
   | 'PASSWORD_RESET';
 
@@ -357,6 +358,58 @@ export function buildNewCommentEmail(params: {
     text,
     html,
     kind: 'NEW_COMMENT',
+  };
+}
+
+export function buildMeetingReminderEmail(params: {
+  recipientEmail: string;
+  recipientName: string;
+  meetingId: string;
+  title: string;
+  locationName: string;
+  startsAt: string;
+  appUrl: string;
+}): EmailMessage {
+  const meetingUrl = `${params.appUrl.replace(/\/$/, '')}/meetings/${params.meetingId}`;
+  const formattedStart = formatDatePl(params.startsAt);
+  const subject = `[together.pl] Przypomnienie: „${params.title}” już za chwilę!`;
+  const text = [
+    `Cześć ${params.recipientName}!`,
+    '',
+    `Przypominamy, że spotkanie „${params.title}” zaczyna się wkrótce (${formattedStart}).`,
+    `Miejsce: ${params.locationName}`,
+    '',
+    `Otwórz szczegóły spotkania i daj znać pozostałym, czy już idziesz:`,
+    meetingUrl,
+    '',
+    '— zespół together.pl',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; color: #1f2937;">
+      <h2 style="color: #0d9488; margin-bottom: 8px;">Spotkanie zaczyna się wkrótce!</h2>
+      <p>Cześć <strong>${escapeHtml(params.recipientName)}</strong>!</p>
+      <p>
+        Przypominamy o nadchodzącym spotkaniu <strong>„${escapeHtml(params.title)}”</strong>:
+      </p>
+      <div style="background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 10px; padding: 16px; margin: 16px 0;">
+        <p style="margin: 4px 0;"><strong>Kiedy:</strong> ${escapeHtml(formattedStart)}</p>
+        <p style="margin: 4px 0;"><strong>Miejsce:</strong> ${escapeHtml(params.locationName)}</p>
+      </div>
+      <p style="margin: 24px 0;">
+        <a href="${escapeHtml(meetingUrl)}" style="background: #0d9488; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
+          Otwórz spotkanie w together.pl
+        </a>
+      </p>
+    </div>
+  `.trim();
+
+  return {
+    to: params.recipientEmail,
+    subject,
+    text,
+    html,
+    kind: 'MEETING_REMINDER',
   };
 }
 
