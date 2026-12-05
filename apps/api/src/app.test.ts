@@ -875,4 +875,61 @@ describe('together.pl API integration tests', () => {
     ).meetings.map((m) => m.id);
     expect(filteredIds).toEqual([sport.id]);
   });
+
+  it('allows an accepted participant to leave a meeting, reopens FULL meetings, and emails creator', async () => {
+    const creator = await registerUser('leave-creator@together.pl', 'Marek');
+    const first = await registerUser('leave-first@together.pl', 'Karolina');
+    const second = await registerUser('leave-second@together.pl', 'Paweł');
+
+    const createdRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Spacer 1-na-1',
+        mode: 'NOW',
+        category: 'WALK',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Park Saski',
+        maxParticipants: 1,
+      }),
+    });
+    const meeting = (await createdRes.json()) as { id: string };
+
+    // First joins -> meeting is FULL
+    const joinRes = await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: first.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    expect(((await joinRes.json()) as { status: string }).status).toBe('FULL');
+
+    // First leaves -> meeting reopens to OPEN, acceptedCount=0, myDecision=null, creator gets PARTICIPANT_LEFT email
+    const leaveRes = await apiRequest(`/api/v1/meetings/${meeting.id}/leave`, {
+      method: 'POST',
+      token: first.token,
+    });
+    expect(leaveRes.status).toBe(200);
+    const afterLeave = (await leaveRes.json()) as {
+      status: string;
+      acceptedCount: number;
+      myDecision: string | null;
+    };
+    expect(afterLeave.status).toBe('OPEN');
+    expect(afterLeave.acceptedCount).toBe(0);
+    expect(afterLeave.myDecision).toBeNull();
+
+    const leftEmails = emailService.sent.filter((e) => e.kind === 'PARTICIPANT_LEFT');
+    expect(leftEmails).toHaveLength(1);
+    expect(leftEmails[0]?.to).toBe('leave-creator@together.pl');
+    expect(leftEmails[0]?.subject).toContain('Karolina');
+
+    // Second can now join the reopened meeting
+    const secondJoin = await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: second.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    expect(secondJoin.status).toBe(200);
+  });
 });

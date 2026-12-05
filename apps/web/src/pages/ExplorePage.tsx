@@ -22,7 +22,12 @@ import {
   type MeetingCategory,
   type MeetingMode,
 } from '@together/shared';
-import { useCurrentUser, useMeetings, useRespondToMeeting } from '../api/hooks';
+import {
+  useCurrentUser,
+  useLeaveMeeting,
+  useMeetings,
+  useRespondToMeeting,
+} from '../api/hooks';
 import { MeetingCard } from '../components/MeetingCard';
 import { MeetingsMap } from '../components/MeetingsMap';
 
@@ -51,6 +56,7 @@ export function ExplorePage() {
 
   const { data, isLoading, error } = useMeetings(queryParams);
   const respondMutation = useRespondToMeeting();
+  const leaveMutation = useLeaveMeeting();
 
   const meetings = data?.meetings ?? [];
 
@@ -78,6 +84,23 @@ export function ExplorePage() {
     } catch (err) {
       notifications.show({
         title: 'Nie udało się zapisać odpowiedzi',
+        message: err instanceof Error ? err.message : 'Spróbuj ponownie.',
+        color: 'red',
+      });
+    }
+  };
+
+  const handleLeave = async (meetingId: string) => {
+    try {
+      await leaveMutation.mutateAsync(meetingId);
+      notifications.show({
+        title: 'Wypisano ze spotkania',
+        message: 'Organizator otrzymał powiadomienie e-mail.',
+        color: 'gray',
+      });
+    } catch (err) {
+      notifications.show({
+        title: 'Nie udało się wypisać',
         message: err instanceof Error ? err.message : 'Spróbuj ponownie.',
         color: 'red',
       });
@@ -208,7 +231,7 @@ export function ExplorePage() {
                       key={meeting.id}
                       meeting={meeting}
                       isAuthenticated={Boolean(user)}
-                      isResponding={respondMutation.isPending}
+                      isResponding={respondMutation.isPending || leaveMutation.isPending}
                       onSelect={(m) =>
                         void navigate({
                           to: '/meetings/$meetingId',
@@ -223,6 +246,7 @@ export function ExplorePage() {
                       }
                       onAccept={(id) => void handleRespond(id, 'ACCEPTED')}
                       onReject={(id) => void handleRespond(id, 'REJECTED')}
+                      onLeave={(id) => void handleLeave(id)}
                     />
                   ))}
                 </Stack>

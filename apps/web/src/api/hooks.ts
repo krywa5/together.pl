@@ -151,6 +151,17 @@ export function useRespondToMeeting() {
   });
 }
 
+export function useLeaveMeeting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.leaveMeeting(id),
+    onSuccess: (updated) => {
+      qc.setQueryData(queryKeys.meeting(updated.id), updated);
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
 export function useCancelMeeting() {
   const qc = useQueryClient();
   return useMutation({

@@ -22,6 +22,7 @@ import { buildAvatarUrl } from '../lib/avatar.js';
 import { requireAuthMiddleware } from '../lib/jwt.js';
 import {
   notifyCreatorOnJoin,
+  notifyCreatorOnLeave,
   notifyNearbyUsers,
   notifyParticipantsOnUpdate,
 } from '../services/meetingNotifications.js';
@@ -134,6 +135,35 @@ const respondToMeetingRoute = createRoute({
     },
     409: {
       description: 'Brak wolnych miejsc na spotkanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const leaveMeetingRoute = createRoute({
+  method: 'post',
+  path: '/{id}/leave',
+  tags: ['Meetings'],
+  summary: 'Wypisanie się ze spotkania przez zapisanego uczestnika',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: 'Zaktualizowane szczegóły spotkania po wypisaniu się',
+      content: { 'application/json': { schema: meetingDetailsSchema } },
+    },
+    400: {
+      description: 'Nie można wypisać się ze spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
       content: { 'application/json': { schema: errorSchema } },
     },
   },
@@ -733,6 +763,100 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         } catch {
           await notifyTask;
         }
+      }
+    }
+
+    const details = await buildMeetingDetails(db, id, user);
+    return c.json(details!, 200);
+  });
+
+  router.openapi(leaveMeetingRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const db = c.get('db');
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+
+    if (!meeting) {
+      return c.json(
+        { error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' },
+        404,
+      );
+    }
+
+    if (meeting.creatorId === user.id) {
+      return c.json(
+        { error: 'CREATOR_CANNOT_LEAVE', message: 'Twórca nie może wypisać się z własnego spotkania.' },
+        400,
+      );
+    }
+
+    if (meeting.status === 'CANCELLED') {
+      return c.json(
+        { error: 'MEETING_CANCELLED', message: 'To spotkanie zostało anulowane.' },
+        400,
+      );
+    }
+
+    const existing = await db
+      .select()
+      .from(meetingResponses)
+      .where(
+        and(
+          eq(meetingResponses.meetingId, id),
+          eq(meetingResponses.userId, user.id),
+        ),
+      )
+      .get();
+
+    if (!existing || existing.decision !== 'ACCEPTED') {
+      return c.json(
+        { error: 'NOT_PARTICIPATING', message: 'Nie jesteś zapisany(a) na to spotkanie.' },
+        400,
+      );
+    }
+
+    await db.delete(meetingResponses).where(eq(meetingResponses.id, existing.id));
+
+    const remainingRows = await db
+      .select({ id: meetingResponses.id })
+      .from(meetingResponses)
+      .where(
+        and(
+          eq(meetingResponses.meetingId, id),
+          eq(meetingResponses.decision, 'ACCEPTED'),
+        ),
+      )
+      .all();
+
+    const acceptedCount = remainingRows.length;
+    if (
+      meeting.status === 'FULL' &&
+      (meeting.maxParticipants === null || acceptedCount < meeting.maxParticipants)
+    ) {
+      await db.update(meetings).set({ status: 'OPEN' }).where(eq(meetings.id, id));
+    }
+
+    const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
+    const notifyTask = notifyCreatorOnLeave({
+      db,
+      emailService: c.get('emailService'),
+      meeting,
+      participantName: user.displayName,
+      acceptedCount,
+      appUrl,
+    });
+
+    if (options.awaitNotifications) {
+      await notifyTask;
+    } else {
+      try {
+        c.executionCtx.waitUntil(notifyTask);
+      } catch {
+        await notifyTask;
       }
     }
 

@@ -19,6 +19,7 @@ import {
   IconEdit,
   IconFlame,
   IconHistory,
+  IconLogout2,
   IconMapPin,
   IconTrash,
   IconUsers,
@@ -35,6 +36,7 @@ import {
   useCancelMeeting,
   useCreateMeetingComment,
   useCurrentUser,
+  useLeaveMeeting,
   useMeetingDetails,
   useRespondToMeeting,
 } from '../api/hooks';
@@ -48,6 +50,7 @@ export function MeetingDetailsPage() {
   const { data: user } = useCurrentUser();
   const { data: meeting, isLoading, error } = useMeetingDetails(meetingId);
   const respond = useRespondToMeeting();
+  const leave = useLeaveMeeting();
   const cancel = useCancelMeeting();
   const createComment = useCreateMeetingComment();
 
@@ -107,6 +110,23 @@ export function MeetingDetailsPage() {
       color: 'gray',
     });
     void navigate({ to: '/' });
+  };
+
+  const handleLeave = async () => {
+    try {
+      await leave.mutateAsync(meeting.id);
+      notifications.show({
+        title: 'Wypisano ze spotkania',
+        message: `Powiadomiliśmy ${meeting.creatorName} o Twojej rezygnacji.`,
+        color: 'gray',
+      });
+    } catch (err) {
+      notifications.show({
+        title: 'Błąd',
+        message: err instanceof Error ? err.message : 'Nie udało się wypisać ze spotkania.',
+        color: 'red',
+      });
+    }
   };
 
   const formattedDate = new Intl.DateTimeFormat('pl-PL', {
@@ -277,35 +297,55 @@ export function MeetingDetailsPage() {
                 </Group>
               ) : (
                 <Group>
-                  <Button
-                    color="teal"
-                    size="md"
-                    leftSection={<IconCheck size={18} />}
-                    disabled={
-                      meeting.status !== 'OPEN' ||
-                      meeting.isArchived ||
-                      meeting.myDecision === 'ACCEPTED'
-                    }
-                    loading={respond.isPending}
-                    onClick={() => void handleRespond('ACCEPTED')}
-                  >
-                    {meeting.myDecision === 'ACCEPTED'
-                      ? meeting.isArchived
-                        ? 'Brałeś(aś) udział'
-                        : 'Zaakceptowano — bierzesz udział!'
-                      : 'Akceptuj i dołącz'}
-                  </Button>
-                  <Button
-                    color="gray"
-                    variant="light"
-                    size="md"
-                    leftSection={<IconX size={18} />}
-                    disabled={meeting.status === 'CANCELLED' || meeting.isArchived}
-                    loading={respond.isPending}
-                    onClick={() => void handleRespond('REJECTED')}
-                  >
-                    Odrzuć
-                  </Button>
+                  {meeting.myDecision === 'ACCEPTED' ? (
+                    <>
+                      <Badge
+                        color={meeting.isArchived ? 'gray' : 'teal'}
+                        size="xl"
+                        leftSection={<IconCheck size={16} />}
+                      >
+                        {meeting.isArchived
+                          ? 'Brałeś(aś) udział'
+                          : 'Zaakceptowano — bierzesz udział!'}
+                      </Badge>
+                      {!meeting.isArchived && meeting.status !== 'CANCELLED' && (
+                        <Button
+                          color="red"
+                          variant="light"
+                          size="md"
+                          leftSection={<IconLogout2 size={18} />}
+                          loading={leave.isPending}
+                          onClick={() => void handleLeave()}
+                        >
+                          Wypisz się ze spotkania
+                        </Button>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <Button
+                        color="teal"
+                        size="md"
+                        leftSection={<IconCheck size={18} />}
+                        disabled={meeting.status !== 'OPEN' || meeting.isArchived}
+                        loading={respond.isPending}
+                        onClick={() => void handleRespond('ACCEPTED')}
+                      >
+                        Akceptuj i dołącz
+                      </Button>
+                      <Button
+                        color="gray"
+                        variant="light"
+                        size="md"
+                        leftSection={<IconX size={18} />}
+                        disabled={meeting.status === 'CANCELLED' || meeting.isArchived}
+                        loading={respond.isPending}
+                        onClick={() => void handleRespond('REJECTED')}
+                      >
+                        Odrzuć
+                      </Button>
+                    </>
+                  )}
                 </Group>
               )}
             </Group>

@@ -59,6 +59,7 @@ export const AcceptedByMe: Story = {
       ...baseMeeting,
       myDecision: 'ACCEPTED',
     },
+    onLeave: () => {},
   },
 };
 

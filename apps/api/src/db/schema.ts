@@ -111,7 +111,7 @@ export const emailLogs = sqliteTable(
     subject: text('subject').notNull(),
     bodyText: text('body_text').notNull(),
     kind: text('kind', {
-      enum: ['NEARBY_MEETING', 'PARTICIPANT_JOINED', 'MEETING_UPDATED'],
+      enum: ['NEARBY_MEETING', 'PARTICIPANT_JOINED', 'PARTICIPANT_LEFT', 'MEETING_UPDATED'],
     }).notNull(),
     status: text('status', { enum: ['LOGGED', 'SENT', 'FAILED'] }).notNull(),
     error: text('error'),

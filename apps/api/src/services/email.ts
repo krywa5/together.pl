@@ -4,7 +4,11 @@ import type { AppDb } from '../db/index.js';
 import { emailLogs } from '../db/schema.js';
 import type { Env } from '../types.js';
 
-export type EmailKind = 'NEARBY_MEETING' | 'PARTICIPANT_JOINED' | 'MEETING_UPDATED';
+export type EmailKind =
+  | 'NEARBY_MEETING'
+  | 'PARTICIPANT_JOINED'
+  | 'PARTICIPANT_LEFT'
+  | 'MEETING_UPDATED';
 
 export interface EmailMessage {
   to: string;
@@ -169,6 +173,61 @@ export function buildParticipantJoinedEmail(params: {
     text,
     html,
     kind: 'PARTICIPANT_JOINED',
+  };
+}
+
+export function buildParticipantLeftEmail(params: {
+  creatorEmail: string;
+  creatorName: string;
+  participantName: string;
+  meetingId: string;
+  title: string;
+  locationName: string;
+  acceptedCount: number;
+  maxParticipants: number | null;
+  appUrl: string;
+}): EmailMessage {
+  const meetingUrl = `${params.appUrl.replace(/\/$/, '')}/meetings/${params.meetingId}`;
+  const capacityText = params.maxParticipants
+    ? `${params.acceptedCount}/${params.maxParticipants}`
+    : `${params.acceptedCount}`;
+
+  const subject = `[together.pl] ${params.participantName} wypisał(a) się ze spotkania „${params.title}”`;
+  const text = [
+    `Cześć ${params.creatorName}!`,
+    '',
+    `${params.participantName} zrezygnował(a) z udziału w Twoim spotkaniu „${params.title}” (${params.locationName}).`,
+    `Aktualna liczba uczestników: ${capacityText}.`,
+    '',
+    `Zobacz spotkanie:`,
+    meetingUrl,
+    '',
+    '— zespół together.pl',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; color: #1f2937;">
+      <h2 style="color: #0d9488; margin-bottom: 8px;">Zmiana na liście uczestników</h2>
+      <p>Cześć <strong>${escapeHtml(params.creatorName)}</strong>!</p>
+      <p>
+        <strong>${escapeHtml(params.participantName)}</strong> wypisał(a) się z Twojego spotkania
+        <strong>„${escapeHtml(params.title)}”</strong> (${escapeHtml(params.locationName)}).
+      </p>
+      <p>Aktualna liczba uczestników: <strong>${escapeHtml(capacityText)}</strong>.</p>
+      <p style="margin: 24px 0;">
+        <a href="${escapeHtml(meetingUrl)}" style="background: #0d9488; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
+          Otwórz spotkanie w together.pl
+        </a>
+      </p>
+    </div>
+  `.trim();
+
+  return {
+    to: params.creatorEmail,
+    subject,
+    text,
+    html,
+    kind: 'PARTICIPANT_LEFT',
   };
 }
 

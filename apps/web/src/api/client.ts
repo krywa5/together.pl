@@ -198,6 +198,12 @@ export const apiClient = {
     });
   },
 
+  leaveMeeting(id: string): Promise<MeetingDetails> {
+    return request<MeetingDetails>(`/api/v1/meetings/${encodeURIComponent(id)}/leave`, {
+      method: 'POST',
+    });
+  },
+
   cancelMeeting(id: string): Promise<{ ok: boolean }> {
     return request<{ ok: boolean }>(`/api/v1/meetings/${encodeURIComponent(id)}`, {
       method: 'DELETE',

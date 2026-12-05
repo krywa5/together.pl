@@ -12,6 +12,7 @@ import {
   buildMeetingUpdatedEmail,
   buildNearbyMeetingEmail,
   buildParticipantJoinedEmail,
+  buildParticipantLeftEmail,
   type EmailService,
 } from './email.js';
 
@@ -105,6 +106,38 @@ export async function notifyCreatorOnJoin(params: {
   if (!creator) return;
 
   const email = buildParticipantJoinedEmail({
+    creatorEmail: creator.email,
+    creatorName: creator.displayName,
+    participantName,
+    meetingId: meeting.id,
+    title: meeting.title,
+    locationName: meeting.locationName,
+    acceptedCount,
+    maxParticipants: meeting.maxParticipants ?? null,
+    appUrl,
+  });
+
+  await emailService.send(email);
+}
+
+export async function notifyCreatorOnLeave(params: {
+  db: AppDb;
+  emailService: EmailService;
+  meeting: MeetingRow;
+  participantName: string;
+  acceptedCount: number;
+  appUrl: string;
+}): Promise<void> {
+  const { db, emailService, meeting, participantName, acceptedCount, appUrl } = params;
+  const creator = await db
+    .select()
+    .from(users)
+    .where(eq(users.id, meeting.creatorId))
+    .get();
+
+  if (!creator) return;
+
+  const email = buildParticipantLeftEmail({
     creatorEmail: creator.email,
     creatorName: creator.displayName,
     participantName,

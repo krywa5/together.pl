@@ -8,7 +8,7 @@ const emailLogSchema = z.object({
   toEmail: z.string(),
   subject: z.string(),
   bodyText: z.string(),
-  kind: z.enum(['NEARBY_MEETING', 'PARTICIPANT_JOINED', 'MEETING_UPDATED']),
+  kind: z.enum(['NEARBY_MEETING', 'PARTICIPANT_JOINED', 'PARTICIPANT_LEFT', 'MEETING_UPDATED']),
   status: z.enum(['LOGGED', 'SENT', 'FAILED']),
   error: z.string().nullable(),
   createdAt: z.string(),

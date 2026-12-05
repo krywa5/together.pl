@@ -6,6 +6,7 @@ import {
   IconEdit,
   IconFlame,
   IconHistory,
+  IconLogout2,
   IconMapPin,
   IconUsers,
   IconX,
@@ -24,6 +25,7 @@ export interface MeetingCardProps {
   onEdit?: (meetingId: string) => void;
   onAccept?: (meetingId: string) => void;
   onReject?: (meetingId: string) => void;
+  onLeave?: (meetingId: string) => void;
   isResponding?: boolean;
   highlighted?: boolean;
 }
@@ -49,6 +51,7 @@ export function MeetingCard({
   onEdit,
   onAccept,
   onReject,
+  onLeave,
   isResponding = false,
   highlighted = false,
 }: MeetingCardProps) {
@@ -190,13 +193,27 @@ export function MeetingCard({
             onClick={(e) => e.stopPropagation()}
           >
             {isAccepted ? (
-              <Badge
-                color={isArchived ? 'gray' : 'teal'}
-                size="lg"
-                leftSection={<IconCheck size={14} />}
-              >
-                {isArchived ? 'Brałeś(aś) udział' : 'Zaakceptowano — bierzesz udział!'}
-              </Badge>
+              <Group gap="xs">
+                <Badge
+                  color={isArchived ? 'gray' : 'teal'}
+                  size="lg"
+                  leftSection={<IconCheck size={14} />}
+                >
+                  {isArchived ? 'Brałeś(aś) udział' : 'Zaakceptowano — bierzesz udział!'}
+                </Badge>
+                {!isArchived && onLeave && (
+                  <Button
+                    size="xs"
+                    variant="subtle"
+                    color="red"
+                    leftSection={<IconLogout2 size={14} />}
+                    disabled={isResponding}
+                    onClick={() => onLeave(meeting.id)}
+                  >
+                    Wypisz się
+                  </Button>
+                )}
+              </Group>
             ) : (
               <>
                 <Tooltip

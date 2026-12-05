@@ -16,7 +16,8 @@ import {
 } from '@mantine/core';
 import { IconCalendarCheck, IconHistory, IconLock, IconMapPinPlus } from '@tabler/icons-react';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { useCurrentUser, useMeetings } from '../api/hooks';
+import { notifications } from '@mantine/notifications';
+import { useCurrentUser, useLeaveMeeting, useMeetings } from '../api/hooks';
 import { MeetingCard } from '../components/MeetingCard';
 
 type TimeTab = 'all' | 'active' | 'archived';
@@ -32,6 +33,24 @@ export function MyMeetingsPage() {
     participating: true,
     includeArchived: true,
   });
+  const leaveMutation = useLeaveMeeting();
+
+  const handleLeave = async (meetingId: string) => {
+    try {
+      await leaveMutation.mutateAsync(meetingId);
+      notifications.show({
+        title: 'Wypisano ze spotkania',
+        message: 'Organizator został powiadomiony e-mailem.',
+        color: 'gray',
+      });
+    } catch (err) {
+      notifications.show({
+        title: 'Błąd',
+        message: err instanceof Error ? err.message : 'Nie udało się wypisać.',
+        color: 'red',
+      });
+    }
+  };
 
   if (userLoading) {
     return (
@@ -167,6 +186,7 @@ export function MyMeetingsPage() {
                 key={meeting.id}
                 meeting={meeting}
                 isAuthenticated={true}
+                isResponding={leaveMutation.isPending}
                 onSelect={(m) =>
                   void navigate({
                     to: '/meetings/$meetingId',
@@ -179,6 +199,7 @@ export function MyMeetingsPage() {
                     params: { meetingId: id },
                   })
                 }
+                onLeave={(id) => void handleLeave(id)}
               />
             ))}
           </SimpleGrid>

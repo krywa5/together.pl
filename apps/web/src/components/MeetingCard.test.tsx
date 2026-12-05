@@ -108,4 +108,20 @@ describe('MeetingCard', () => {
     expect(screen.getByText(/brałeś\(aś\) udział/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /akceptuj/i })).not.toBeInTheDocument();
   });
+
+  it('shows Leave button for accepted active meetings and calls onLeave', async () => {
+    const user = userEvent.setup();
+    const onLeave = vi.fn();
+
+    renderWithMantine(
+      <MeetingCard
+        meeting={{ ...sampleMeeting, myDecision: 'ACCEPTED' }}
+        isAuthenticated={true}
+        onLeave={onLeave}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /wypisz się/i }));
+    expect(onLeave).toHaveBeenCalledWith('m-123');
+  });
 });
