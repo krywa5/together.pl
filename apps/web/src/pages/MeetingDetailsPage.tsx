@@ -72,7 +72,10 @@ import { UserAvatar } from '../components/UserAvatar';
 import { MeetingChatSection } from '../features/meetings/MeetingChatSection';
 import { MeetingCommentsSection } from '../features/meetings/MeetingCommentsSection';
 import { buildGoogleCalendarUrl, downloadIcsFile } from '../lib/calendar';
-import { showConfirmLeaveMeetingToast } from '../lib/confirmLeaveToast';
+import {
+  showConfirmCancelMeetingToast,
+  showConfirmLeaveMeetingToast,
+} from '../lib/confirmLeaveToast';
 
 export function MeetingDetailsPage() {
   const { meetingId } = useParams({ from: '/meetings/$meetingId' });
@@ -146,14 +149,30 @@ export function MeetingDetailsPage() {
     }
   };
 
-  const handleCancel = async () => {
-    await cancel.mutateAsync(meeting.id);
-    notifications.show({
-      title: 'Spotkanie anulowane',
-      message: 'Spotkanie zostało zdjęte z mapy.',
-      color: 'gray',
+  const handleCancel = () => {
+    showConfirmCancelMeetingToast({
+      meetingId: meeting.id,
+      meetingTitle: meeting.title,
+      acceptedCount: meeting.acceptedCount,
+      onConfirm: async () => {
+        try {
+          await cancel.mutateAsync(meeting.id);
+          notifications.show({
+            title: 'Spotkanie anulowane',
+            message: 'Spotkanie zostało zdjęte z mapy.',
+            color: 'gray',
+          });
+          void navigate({ to: '/' });
+        } catch (err) {
+          notifications.show({
+            title: 'Błąd',
+            message:
+              err instanceof Error ? err.message : 'Nie udało się anulować spotkania.',
+            color: 'red',
+          });
+        }
+      },
     });
-    void navigate({ to: '/' });
   };
 
   const handleLeave = () => {
@@ -568,7 +587,7 @@ export function MeetingDetailsPage() {
                     leftSection={<IconTrash size={16} />}
                     loading={cancel.isPending}
                     disabled={meeting.status === 'CANCELLED'}
-                    onClick={() => void handleCancel()}
+                    onClick={handleCancel}
                   >
                     Anuluj spotkanie
                   </Button>

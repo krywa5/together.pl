@@ -7,31 +7,33 @@ export interface ConfirmLeaveToastOptions {
   onConfirm: () => void | Promise<void>;
 }
 
-/**
- * Displays an interactive confirmation toast asking whether the user really wants
- * to leave a meeting before executing the leave mutation.
- */
-export function showConfirmLeaveMeetingToast({
-  meetingId,
-  meetingTitle,
-  onConfirm,
-}: ConfirmLeaveToastOptions): void {
-  const toastId = `confirm-leave-${meetingId}`;
+export interface ConfirmCancelToastOptions {
+  meetingId: string;
+  meetingTitle?: string;
+  acceptedCount?: number;
+  onConfirm: () => void | Promise<void>;
+}
+
+function showActionConfirmToast(params: {
+  toastId: string;
+  color: string;
+  title: string;
+  description: string;
+  confirmLabel: string;
+  onConfirm: () => void | Promise<void>;
+}): void {
+  const { toastId, color, title, description, confirmLabel, onConfirm } = params;
   notifications.hide(toastId);
 
   notifications.show({
     id: toastId,
-    color: 'orange',
+    color,
     autoClose: false,
     withCloseButton: true,
-    title: 'Czy na pewno chcesz się wypisać?',
+    title,
     message: (
       <Stack gap="xs" mt={4}>
-        <Text size="xs">
-          {meetingTitle
-            ? `Potwierdź rezygnację ze spotkania „${meetingTitle}”. Organizator otrzyma powiadomienie e-mail.`
-            : 'Potwierdź rezygnację z tego spotkania. Organizator otrzyma powiadomienie e-mail.'}
-        </Text>
+        <Text size="xs">{description}</Text>
         <Group gap="xs" justify="flex-end">
           <Button
             size="compact-xs"
@@ -49,10 +51,56 @@ export function showConfirmLeaveMeetingToast({
               void onConfirm();
             }}
           >
-            Tak, wypisz się
+            {confirmLabel}
           </Button>
         </Group>
       </Stack>
     ),
+  });
+}
+
+/**
+ * Displays an interactive confirmation toast asking whether the user really wants
+ * to leave a meeting before executing the leave mutation.
+ */
+export function showConfirmLeaveMeetingToast({
+  meetingId,
+  meetingTitle,
+  onConfirm,
+}: ConfirmLeaveToastOptions): void {
+  showActionConfirmToast({
+    toastId: `confirm-leave-${meetingId}`,
+    color: 'orange',
+    title: 'Czy na pewno chcesz się wypisać?',
+    description: meetingTitle
+      ? `Potwierdź rezygnację ze spotkania „${meetingTitle}”. Organizator otrzyma powiadomienie e-mail.`
+      : 'Potwierdź rezygnację z tego spotkania. Organizator otrzyma powiadomienie e-mail.',
+    confirmLabel: 'Tak, wypisz się',
+    onConfirm,
+  });
+}
+
+/**
+ * Displays an interactive confirmation toast asking whether the organizer really wants
+ * to cancel the entire meeting.
+ */
+export function showConfirmCancelMeetingToast({
+  meetingId,
+  meetingTitle,
+  acceptedCount = 0,
+  onConfirm,
+}: ConfirmCancelToastOptions): void {
+  const participantsInfo =
+    acceptedCount > 0 ? ` Do spotkania zapisało się już ${acceptedCount} os.` : '';
+
+  showActionConfirmToast({
+    toastId: `confirm-cancel-${meetingId}`,
+    color: 'red',
+    title: 'Czy na pewno chcesz anulować spotkanie?',
+    description: meetingTitle
+      ? `Spotkanie „${meetingTitle}” zostanie trwale zdjęte z mapy.${participantsInfo} Tej operacji nie można cofnąć.`
+      : `Spotkanie zostanie trwale zdjęte z mapy.${participantsInfo} Tej operacji nie można cofnąć.`,
+    confirmLabel: 'Tak, anuluj spotkanie',
+    onConfirm,
   });
 }

@@ -3,7 +3,10 @@ import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Notifications, notifications } from '@mantine/notifications';
 import { renderWithMantine } from '../test/renderWithMantine';
-import { showConfirmLeaveMeetingToast } from './confirmLeaveToast';
+import {
+  showConfirmCancelMeetingToast,
+  showConfirmLeaveMeetingToast,
+} from './confirmLeaveToast';
 
 describe('lib/confirmLeaveToast', () => {
   beforeEach(() => {
@@ -49,5 +52,30 @@ describe('lib/confirmLeaveToast', () => {
 
     await user.click(screen.getByRole('button', { name: /anuluj/i }));
     expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('shows confirmation toast before cancelling a meeting and runs onConfirm only when confirmed', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+
+    renderWithMantine(<Notifications />);
+
+    act(() => {
+      showConfirmCancelMeetingToast({
+        meetingId: 'm-3',
+        meetingTitle: 'Wieczorne planszówki',
+        acceptedCount: 2,
+        onConfirm,
+      });
+    });
+
+    expect(
+      await screen.findByText(/czy na pewno chcesz anulować spotkanie/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/wieczorne planszówki/i)).toBeInTheDocument();
+    expect(screen.getByText(/zapisało się już 2 os\./i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /tak, anuluj spotkanie/i }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });
