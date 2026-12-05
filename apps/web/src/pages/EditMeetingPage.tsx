@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Alert, Button, Card, Container, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { IconArrowLeft, IconLock } from '@tabler/icons-react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
@@ -6,7 +7,7 @@ import type { UpdateMeetingInput } from '@together/shared';
 import { useCurrentUser, useMeetingDetails, useUpdateMeeting } from '../api/hooks';
 import { CreateMeetingForm } from '../features/meetings/CreateMeetingForm';
 
-export function EditMeetingPage() {
+export const EditMeetingPage: React.FC = () => {
   const { meetingId } = useParams({ from: '/meetings/$meetingId/edit' });
   const navigate = useNavigate();
   const { data: user, isLoading: userLoading } = useCurrentUser();
@@ -140,4 +141,4 @@ export function EditMeetingPage() {
       </Stack>
     </Container>
   );
-}
+};

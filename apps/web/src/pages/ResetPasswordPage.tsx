@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Alert, Anchor, Button, Card, Container, PasswordInput, Stack, Text, Title } from '@mantine/core';
 import { IconAlertCircle, IconKey } from '@tabler/icons-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -7,7 +8,7 @@ import { useForm } from 'react-hook-form';
 import { resetPasswordSchema, type ResetPasswordInput } from '@together/shared';
 import { useResetPassword } from '../api/hooks';
 
-export function ResetPasswordPage() {
+export const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
   const search = useSearch({ from: '/reset-password' });
   const resetPassword = useResetPassword();
@@ -109,4 +110,4 @@ export function ResetPasswordPage() {
       </Card>
     </Container>
   );
-}
+};

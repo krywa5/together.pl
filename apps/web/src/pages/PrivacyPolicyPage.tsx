@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   Anchor,
   Button,
@@ -13,7 +14,7 @@ import {
 import { IconArrowLeft, IconShieldCheck } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 
-export function PrivacyPolicyPage() {
+export const PrivacyPolicyPage: React.FC = () => {
   const year = new Date().getFullYear();
 
   return (
@@ -195,4 +196,4 @@ export function PrivacyPolicyPage() {
       </Stack>
     </Container>
   );
-}
+};

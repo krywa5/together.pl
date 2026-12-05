@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Badge, Button, Card, Group, Stack, Text, Tooltip } from '@mantine/core';
 import {
   IconCalendarEvent,
@@ -47,7 +48,7 @@ function formatDatePl(iso: string): string {
   }
 }
 
-export function MeetingCard({
+export const MeetingCard: React.FC<MeetingCardProps> = ({
   meeting,
   isAuthenticated,
   isAdmin = false,
@@ -58,7 +59,7 @@ export function MeetingCard({
   onLeave,
   isResponding = false,
   highlighted = false,
-}: MeetingCardProps) {
+}) => {
   const isNow = meeting.mode === 'NOW';
   const isFull = meeting.status === 'FULL';
   const isArchived = meeting.isArchived;
@@ -285,4 +286,4 @@ export function MeetingCard({
       </Stack>
     </Card>
   );
-}
+};

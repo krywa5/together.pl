@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Badge, Box, Group, Slider, Text } from '@mantine/core';
 import { MAX_NOTIFICATION_RADIUS_KM, MIN_NOTIFICATION_RADIUS_KM } from '@together/shared';
 
@@ -16,12 +17,12 @@ const MARKS = [
   { value: 100, label: '100 km' },
 ];
 
-export function RadiusSlider({
+export const RadiusSlider: React.FC<RadiusSliderProps> = ({
   value,
   onChange,
   disabled = false,
   label = 'Promień okolicy dla powiadomień',
-}: RadiusSliderProps) {
+}) => {
   const badgeLabel = value === 0 ? '0 km (tuż obok, do 500 m)' : `do ${value} km`;
 
   return (
@@ -56,4 +57,4 @@ export function RadiusSlider({
       </Text>
     </Box>
   );
-}
+};

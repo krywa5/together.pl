@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useMemo, useState } from 'react';
 import { Box, Button, Paper, Stack, Text } from '@mantine/core';
 import {
@@ -47,13 +48,10 @@ function clusterIcon(count: number, hasLiveNow: boolean) {
   });
 }
 
-function ClusteredMarkers({
-  meetings,
-  onSelectMeeting,
-}: {
+const ClusteredMarkers: React.FC<{
   meetings: MeetingSummary[];
   onSelectMeeting?: (meeting: MeetingSummary) => void;
-}) {
+}> = ({ meetings, onSelectMeeting }) => {
   const map = useMap();
   const [viewportTick, setViewportTick] = useState(0);
 
@@ -162,14 +160,14 @@ function ClusteredMarkers({
       })}
     </>
   );
-}
+};
 
-export function MeetingsMap({
+export const MeetingsMap: React.FC<MeetingsMapProps> = ({
   meetings,
   homeLocation,
   onSelectMeeting,
   height = 'calc(100vh - 196px)',
-}: MeetingsMapProps) {
+}) => {
   const firstMeeting = meetings[0];
   const center: [number, number] = homeLocation
     ? [homeLocation.lat, homeLocation.lng]
@@ -222,4 +220,4 @@ export function MeetingsMap({
       </Box>
     </Paper>
   );
-}
+};

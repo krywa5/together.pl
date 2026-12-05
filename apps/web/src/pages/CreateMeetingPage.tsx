@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   Alert,
   Button,
@@ -16,7 +17,7 @@ import type { CreateMeetingInput } from '@together/shared';
 import { useCreateMeeting, useCurrentUser, useMeetingDetails } from '../api/hooks';
 import { CreateMeetingForm } from '../features/meetings/CreateMeetingForm';
 
-export function CreateMeetingPage() {
+export const CreateMeetingPage: React.FC = () => {
   const navigate = useNavigate();
   const { from } = useSearch({ from: '/meetings/new' });
   const { data: user, isLoading } = useCurrentUser();
@@ -144,4 +145,4 @@ export function CreateMeetingPage() {
       </Card>
     </Container>
   );
-}
+};

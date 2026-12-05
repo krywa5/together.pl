@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useEffect } from 'react';
 import { Alert, Button, PasswordInput, SimpleGrid, Stack, TextInput } from '@mantine/core';
 import { IconAlertCircle, IconUserPlus } from '@tabler/icons-react';
@@ -12,11 +13,11 @@ export interface RegisterFormProps {
   serverError?: string | null;
 }
 
-export function RegisterForm({
+export const RegisterForm: React.FC<RegisterFormProps> = ({
   onSubmit,
   isSubmitting = false,
   serverError = null,
-}: RegisterFormProps) {
+}) => {
   const {
     register,
     control,
@@ -138,4 +139,4 @@ export function RegisterForm({
       </Stack>
     </form>
   );
-}
+};

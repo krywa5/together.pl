@@ -1,10 +1,11 @@
+import type React from 'react';
 import { useEffect, useRef } from 'react';
 import { Alert, Button, Card, Container, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { IconAlertCircle, IconCheck } from '@tabler/icons-react';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useVerifyEmail } from '../api/hooks';
 
-export function VerifyEmailPage() {
+export const VerifyEmailPage: React.FC = () => {
   const search = useSearch({ from: '/verify-email' });
   const verifyEmail = useVerifyEmail();
   const attemptedRef = useRef(false);
@@ -48,4 +49,4 @@ export function VerifyEmailPage() {
       </Card>
     </Container>
   );
-}
+};

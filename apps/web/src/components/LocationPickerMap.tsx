@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useEffect, useState } from 'react';
 import { ActionIcon, Box, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
 import { IconCurrentLocation, IconSearch } from '@tabler/icons-react';
@@ -32,16 +33,16 @@ function createPinIcon(variant: 'now' | 'scheduled' | 'home') {
   });
 }
 
-function MapClickHandler({ onPick }: { onPick: (lat: number, lng: number) => void }) {
+const MapClickHandler: React.FC<{ onPick: (lat: number, lng: number) => void }> = ({ onPick }) => {
   useMapEvents({
     click(e) {
       onPick(e.latlng.lat, e.latlng.lng);
     },
   });
   return null;
-}
+};
 
-function MapRecenter({ center }: { center: [number, number] | null }) {
+const MapRecenter: React.FC<{ center: [number, number] | null }> = ({ center }) => {
   const map = useMap();
   useEffect(() => {
     if (center) {
@@ -49,9 +50,9 @@ function MapRecenter({ center }: { center: [number, number] | null }) {
     }
   }, [center, map]);
   return null;
-}
+};
 
-export function LocationPickerMap({
+export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
   value,
   onChange,
   radiusKm,
@@ -59,7 +60,7 @@ export function LocationPickerMap({
   showSearch = true,
   showGeolocate = true,
   pinVariant = 'scheduled',
-}: LocationPickerMapProps) {
+}) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
@@ -221,4 +222,4 @@ export function LocationPickerMap({
       </Text>
     </Stack>
   );
-}
+};

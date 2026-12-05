@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Tooltip } from '@mantine/core';
 import { IconShieldCheck } from '@tabler/icons-react';
 
@@ -9,7 +10,7 @@ export interface AdminBadgeIconProps {
  * Compact shield icon displayed alongside an administrator's name or badge.
  * Hovering displays the "Admin" tooltip.
  */
-export function AdminBadgeIcon({ size = 15 }: AdminBadgeIconProps) {
+export const AdminBadgeIcon: React.FC<AdminBadgeIconProps> = ({ size = 15 }) => {
   return (
     <Tooltip label="Admin" withArrow withinPortal>
       <span
@@ -27,4 +28,4 @@ export function AdminBadgeIcon({ size = 15 }: AdminBadgeIconProps) {
       </span>
     </Tooltip>
   );
-}
+};

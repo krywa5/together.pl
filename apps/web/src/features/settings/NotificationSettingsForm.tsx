@@ -1,3 +1,4 @@
+import type React from 'react';
 import type { ReactNode } from 'react';
 import { Alert, Box, Button, MultiSelect, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { IconAlertCircle, IconDeviceFloppy } from '@tabler/icons-react';
@@ -24,13 +25,13 @@ export interface NotificationSettingsFormProps {
   }) => ReactNode;
 }
 
-export function NotificationSettingsForm({
+export const NotificationSettingsForm: React.FC<NotificationSettingsFormProps> = ({
   initialValues,
   onSubmit,
   isSubmitting = false,
   serverError = null,
   renderMap,
-}: NotificationSettingsFormProps) {
+}) => {
   const {
     control,
     watch,
@@ -184,4 +185,4 @@ export function NotificationSettingsForm({
       </Stack>
     </form>
   );
-}
+};

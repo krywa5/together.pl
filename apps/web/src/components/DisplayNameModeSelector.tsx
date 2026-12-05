@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Badge, Box, Group, Paper, Radio, Stack, Text } from '@mantine/core';
 import {
   formatUserDisplayName,
@@ -13,14 +14,14 @@ export interface DisplayNameModeSelectorProps {
   error?: string;
 }
 
-export function DisplayNameModeSelector({
+export const DisplayNameModeSelector: React.FC<DisplayNameModeSelectorProps> = ({
   firstName,
   lastName,
   nickname,
   value,
   onChange,
   error,
-}: DisplayNameModeSelectorProps) {
+}) => {
   const trimmedFirst = firstName.trim() || 'Krystian';
   const trimmedLast = lastName.trim() || 'Kowalski';
   const trimmedNick = nickname.trim();
@@ -98,4 +99,4 @@ export function DisplayNameModeSelector({
       </Stack>
     </Paper>
   );
-}
+};

@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   Anchor,
   Button,
@@ -16,7 +17,7 @@ import { resolveApiUrl } from '../api/client';
 import { useGoogleOAuthStatus, useRegister } from '../api/hooks';
 import { RegisterForm } from '../features/auth/RegisterForm';
 
-export function RegisterPage() {
+export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const register = useRegister();
   const { data: googleStatus } = useGoogleOAuthStatus();
@@ -76,4 +77,4 @@ export function RegisterPage() {
       </Card>
     </Container>
   );
-}
+};

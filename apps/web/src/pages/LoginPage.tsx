@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   Alert,
   Anchor,
@@ -17,7 +18,7 @@ import { resolveApiUrl } from '../api/client';
 import { useGoogleOAuthStatus, useLogin } from '../api/hooks';
 import { LoginForm } from '../features/auth/LoginForm';
 
-export function LoginPage() {
+export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { oauthError } = useSearch({ from: '/login' });
   const login = useLogin();
@@ -92,4 +93,4 @@ export function LoginPage() {
       </Card>
     </Container>
   );
-}
+};

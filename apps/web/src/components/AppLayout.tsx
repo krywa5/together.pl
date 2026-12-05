@@ -1,3 +1,4 @@
+import type React from 'react';
 import type { ReactNode } from 'react';
 import {
   Anchor,
@@ -26,7 +27,7 @@ import { AdminBadgeIcon } from './AdminBadgeIcon';
 import { ColorSchemeToggle } from './ColorSchemeToggle';
 import { UserAvatar } from './UserAvatar';
 
-export function AppLayout({ children }: { children: ReactNode }) {
+export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { data: user } = useCurrentUser();
   const logout = useLogout();
   const navigate = useNavigate();
@@ -189,4 +190,4 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </AppShell.Footer>
     </AppShell>
   );
-}
+};

@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useState } from 'react';
 import {
   Alert,
@@ -44,7 +45,7 @@ function formatChatTimePl(iso: string): string {
   }
 }
 
-export function MeetingChatSection({
+export const MeetingChatSection: React.FC<MeetingChatSectionProps> = ({
   messages,
   currentUserId,
   isLoading = false,
@@ -52,7 +53,7 @@ export function MeetingChatSection({
   serverError = null,
   onSendMessage,
   onAuthorClick,
-}: MeetingChatSectionProps) {
+}) => {
   const [content, setContent] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -184,4 +185,4 @@ export function MeetingChatSection({
       </form>
     </Stack>
   );
-}
+};

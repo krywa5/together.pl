@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useState } from 'react';
 import {
   Alert,
@@ -82,7 +83,7 @@ import {
   showConfirmLeaveMeetingToast,
 } from '../lib/confirmLeaveToast';
 
-export function MeetingDetailsPage() {
+export const MeetingDetailsPage: React.FC = () => {
   const { meetingId } = useParams({ from: '/meetings/$meetingId' });
   const navigate = useNavigate();
   const { data: user } = useCurrentUser();
@@ -988,4 +989,4 @@ export function MeetingDetailsPage() {
       )}
     </Container>
   );
-}
+};

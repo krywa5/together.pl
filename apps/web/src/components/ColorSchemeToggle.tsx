@@ -1,7 +1,8 @@
+import type React from 'react';
 import { ActionIcon, Tooltip, useComputedColorScheme, useMantineColorScheme } from '@mantine/core';
 import { IconMoon, IconSun } from '@tabler/icons-react';
 
-export function ColorSchemeToggle() {
+export const ColorSchemeToggle: React.FC = () => {
   const { setColorScheme } = useMantineColorScheme();
   const computedColorScheme = useComputedColorScheme('light', {
     getInitialValueInEffect: true,
@@ -23,4 +24,4 @@ export function ColorSchemeToggle() {
       </ActionIcon>
     </Tooltip>
   );
-}
+};

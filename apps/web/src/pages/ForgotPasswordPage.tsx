@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useState } from 'react';
 import {
   Alert,
@@ -17,7 +18,7 @@ import { useForm } from 'react-hook-form';
 import { forgotPasswordSchema, type ForgotPasswordInput } from '@together/shared';
 import { useForgotPassword } from '../api/hooks';
 
-export function ForgotPasswordPage() {
+export const ForgotPasswordPage: React.FC = () => {
   const forgotPassword = useForgotPassword();
   const [submitted, setSubmitted] = useState(false);
 
@@ -93,4 +94,4 @@ export function ForgotPasswordPage() {
       </Card>
     </Container>
   );
-}
+};

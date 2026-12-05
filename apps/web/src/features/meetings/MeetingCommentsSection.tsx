@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   ActionIcon,
   Alert,
@@ -54,7 +55,7 @@ function formatCommentDatePl(iso: string): string {
   }
 }
 
-export function MeetingCommentsSection({
+export const MeetingCommentsSection: React.FC<MeetingCommentsSectionProps> = ({
   comments,
   isAuthenticated,
   currentUserId,
@@ -64,7 +65,7 @@ export function MeetingCommentsSection({
   onReportComment,
   isSubmitting = false,
   serverError = null,
-}: MeetingCommentsSectionProps) {
+}) => {
   const {
     register,
     handleSubmit,
@@ -233,4 +234,4 @@ export function MeetingCommentsSection({
       )}
     </Stack>
   );
-}
+};

@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useState } from 'react';
 import {
   Alert,
@@ -24,7 +25,7 @@ import { showConfirmLeaveMeetingToast } from '../lib/confirmLeaveToast';
 type TimeTab = 'all' | 'active' | 'archived';
 type RoleFilter = 'all' | 'creator' | 'participant';
 
-export function MyMeetingsPage() {
+export const MyMeetingsPage: React.FC = () => {
   const navigate = useNavigate();
   const { data: user, isLoading: userLoading } = useCurrentUser();
   const [timeTab, setTimeTab] = useState<TimeTab>('all');
@@ -215,4 +216,4 @@ export function MyMeetingsPage() {
       </Stack>
     </Container>
   );
-}
+};

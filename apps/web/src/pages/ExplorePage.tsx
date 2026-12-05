@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useState } from 'react';
 import {
   Alert,
@@ -37,7 +38,7 @@ import { showConfirmLeaveMeetingToast } from '../lib/confirmLeaveToast';
 
 type FilterTab = 'ALL' | 'NOW' | 'SCHEDULED' | 'ARCHIVED';
 
-export function ExplorePage() {
+export const ExplorePage: React.FC = () => {
   const navigate = useNavigate();
   const { data: user } = useCurrentUser();
   const [filter, setFilter] = useState<FilterTab>('ALL');
@@ -300,4 +301,4 @@ export function ExplorePage() {
       </Grid>
     </Stack>
   );
-}
+};

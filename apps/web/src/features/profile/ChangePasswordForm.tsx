@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Alert, Button, PasswordInput, Stack } from '@mantine/core';
 import { IconAlertCircle, IconKey } from '@tabler/icons-react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,11 +11,11 @@ export interface ChangePasswordFormProps {
   serverError?: string | null;
 }
 
-export function ChangePasswordForm({
+export const ChangePasswordForm: React.FC<ChangePasswordFormProps> = ({
   onSubmit,
   isSubmitting = false,
   serverError = null,
-}: ChangePasswordFormProps) {
+}) => {
   const {
     register,
     handleSubmit,
@@ -80,4 +81,4 @@ export function ChangePasswordForm({
       </Stack>
     </form>
   );
-}
+};

@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Alert, Button, Card, Container, Group, Loader, Stack, Text, Title } from '@mantine/core';
 import { IconLock } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
@@ -6,7 +7,7 @@ import type { UpdateSettingsInput } from '@together/shared';
 import { useCurrentUser, useUpdateSettings } from '../api/hooks';
 import { NotificationSettingsForm } from '../features/settings/NotificationSettingsForm';
 
-export function SettingsPage() {
+export const SettingsPage: React.FC = () => {
   const { data: user, isLoading } = useCurrentUser();
   const updateSettings = useUpdateSettings();
 
@@ -72,4 +73,4 @@ export function SettingsPage() {
       </Card>
     </Container>
   );
-}
+};

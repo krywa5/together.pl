@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useState } from 'react';
 import { Button, Group, Modal, Select, Stack, Textarea } from '@mantine/core';
 import { IconFlag } from '@tabler/icons-react';
@@ -17,13 +18,13 @@ export interface ReportModalProps {
   targetLabel?: string;
 }
 
-export function ReportModal({
+export const ReportModal: React.FC<ReportModalProps> = ({
   opened,
   onClose,
   targetType,
   targetId,
   targetLabel,
-}: ReportModalProps) {
+}) => {
   const createReport = useCreateReport();
   const [reason, setReason] = useState<ReportReason>('INAPPROPRIATE');
   const [details, setDetails] = useState('');
@@ -93,4 +94,4 @@ export function ReportModal({
       </Stack>
     </Modal>
   );
-}
+};

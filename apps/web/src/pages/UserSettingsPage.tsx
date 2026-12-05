@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   Alert,
   Badge,
@@ -30,7 +31,7 @@ import { AvatarSettingsSection } from '../features/profile/AvatarSettingsSection
 import { ChangePasswordForm } from '../features/profile/ChangePasswordForm';
 import { ProfileSettingsForm } from '../features/profile/ProfileSettingsForm';
 
-export function UserSettingsPage() {
+export const UserSettingsPage: React.FC = () => {
   const navigate = useNavigate();
   const { data: user, isLoading } = useCurrentUser();
   const { data: blockedUsers } = useBlockedUsers(Boolean(user));
@@ -279,4 +280,4 @@ export function UserSettingsPage() {
       </Stack>
     </Container>
   );
-}
+};

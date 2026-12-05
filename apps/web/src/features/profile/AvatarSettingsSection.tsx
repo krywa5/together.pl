@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useRef, useState } from 'react';
 import { Alert, Button, FileButton, Group, Stack, Text } from '@mantine/core';
 import { IconAlertCircle, IconTrash, IconUpload } from '@tabler/icons-react';
@@ -19,7 +20,7 @@ export interface AvatarSettingsSectionProps {
   serverError?: string | null;
 }
 
-export function AvatarSettingsSection({
+export const AvatarSettingsSection: React.FC<AvatarSettingsSectionProps> = ({
   displayName,
   email,
   avatarUrl,
@@ -28,7 +29,7 @@ export function AvatarSettingsSection({
   isUploading = false,
   isDeleting = false,
   serverError = null,
-}: AvatarSettingsSectionProps) {
+}) => {
   const [localError, setLocalError] = useState<string | null>(null);
   const resetRef = useRef<() => void>(null);
 
@@ -132,4 +133,4 @@ export function AvatarSettingsSection({
       </Group>
     </Stack>
   );
-}
+};

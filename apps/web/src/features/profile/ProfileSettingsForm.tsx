@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useEffect } from 'react';
 import {
   Alert,
@@ -35,13 +36,13 @@ export interface ProfileSettingsFormProps {
   serverError?: string | null;
 }
 
-export function ProfileSettingsForm({
+export const ProfileSettingsForm: React.FC<ProfileSettingsFormProps> = ({
   email,
   initialValues,
   onSubmit,
   isSubmitting = false,
   serverError = null,
-}: ProfileSettingsFormProps) {
+}) => {
   const {
     register,
     control,
@@ -204,4 +205,4 @@ export function ProfileSettingsForm({
       </Stack>
     </form>
   );
-}
+};

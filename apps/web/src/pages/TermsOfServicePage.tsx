@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   Anchor,
   Button,
@@ -13,7 +14,7 @@ import {
 import { IconArrowLeft, IconFileDescription } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 
-export function TermsOfServicePage() {
+export const TermsOfServicePage: React.FC = () => {
   const year = new Date().getFullYear();
 
   return (
@@ -166,4 +167,4 @@ export function TermsOfServicePage() {
       </Stack>
     </Container>
   );
-}
+};

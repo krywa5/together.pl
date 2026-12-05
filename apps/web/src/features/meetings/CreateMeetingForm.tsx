@@ -1,3 +1,4 @@
+import type React from 'react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
@@ -82,7 +83,7 @@ const AGE_RANGE_PRESETS: Array<{ label: string; min: number | null; max: number 
   { label: '30+', min: 30, max: null },
 ];
 
-export function CreateMeetingForm({
+export const CreateMeetingForm: React.FC<CreateMeetingFormProps> = ({
   defaultLocation = null,
   initialValues,
   submitLabel,
@@ -92,7 +93,7 @@ export function CreateMeetingForm({
   isSubmitting = false,
   serverError = null,
   renderMap,
-}: CreateMeetingFormProps) {
+}) => {
   const effectiveMinLimit = Math.max(1, minParticipantsLimit);
   const [hasLimit, setHasLimit] = useState(
     initialValues?.maxParticipants !== undefined && initialValues.maxParticipants !== null,
@@ -469,4 +470,4 @@ export function CreateMeetingForm({
       </Stack>
     </form>
   );
-}
+};

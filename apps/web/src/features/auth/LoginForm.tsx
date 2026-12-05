@@ -1,3 +1,4 @@
+import type React from 'react';
 import { Alert, Button, PasswordInput, Stack, TextInput } from '@mantine/core';
 import { IconAlertCircle, IconLogin } from '@tabler/icons-react';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,11 +11,11 @@ export interface LoginFormProps {
   serverError?: string | null;
 }
 
-export function LoginForm({
+export const LoginForm: React.FC<LoginFormProps> = ({
   onSubmit,
   isSubmitting = false,
   serverError = null,
-}: LoginFormProps) {
+}) => {
   const {
     register,
     handleSubmit,
@@ -66,4 +67,4 @@ export function LoginForm({
       </Stack>
     </form>
   );
-}
+};

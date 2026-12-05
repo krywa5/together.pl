@@ -1,3 +1,4 @@
+import type React from 'react';
 import {
   Alert,
   Badge,
@@ -45,7 +46,7 @@ function formatDatePl(iso: string): string {
   }
 }
 
-export function AdminReportsPage() {
+export const AdminReportsPage: React.FC = () => {
   const navigate = useNavigate();
   const { data: user, isLoading: userLoading } = useCurrentUser();
   const isAdmin = user?.role === 'ADMIN';
@@ -238,4 +239,4 @@ export function AdminReportsPage() {
       </Stack>
     </Container>
   );
-}
+};

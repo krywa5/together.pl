@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useState } from 'react';
 import {
   Alert,
@@ -38,7 +39,7 @@ import { AdminBadgeIcon } from '../components/AdminBadgeIcon';
 import { ReportModal } from '../components/ReportModal';
 import { UserAvatar } from '../components/UserAvatar';
 
-export function PublicProfilePage() {
+export const PublicProfilePage: React.FC = () => {
   const { userId } = useParams({ from: '/users/$userId' });
   const { data: currentUser } = useCurrentUser();
   const { data: profile, isLoading, error } = usePublicProfile(userId);
@@ -259,4 +260,4 @@ export function PublicProfilePage() {
       />
     </Container>
   );
-}
+};
