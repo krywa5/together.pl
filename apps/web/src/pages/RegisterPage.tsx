@@ -1,13 +1,25 @@
-import { Anchor, Card, Container, Stack, Text, Title } from '@mantine/core';
+import {
+  Anchor,
+  Button,
+  Card,
+  Container,
+  Divider,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core';
+import { IconBrandGoogle } from '@tabler/icons-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import type { RegisterInput } from '@together/shared';
-import { useRegister } from '../api/hooks';
+import { resolveApiUrl } from '../api/client';
+import { useGoogleOAuthStatus, useRegister } from '../api/hooks';
 import { RegisterForm } from '../features/auth/RegisterForm';
 
 export function RegisterPage() {
   const navigate = useNavigate();
   const register = useRegister();
+  const { data: googleStatus } = useGoogleOAuthStatus();
 
   const handleSubmit = async (values: RegisterInput) => {
     const res = await register.mutateAsync(values);
@@ -19,6 +31,8 @@ export function RegisterPage() {
     void navigate({ to: '/settings' });
   };
 
+  const googleLoginHref = resolveApiUrl('/api/v1/auth/google') ?? '/api/v1/auth/google';
+
   return (
     <Container size="sm" py="xl">
       <Card padding="xl" shadow="sm">
@@ -29,6 +43,22 @@ export function RegisterPage() {
               Załóż konto, aby tworzyć spotkania w okolicy i poznawać ludzi w realu.
             </Text>
           </div>
+
+          {googleStatus?.enabled && (
+            <>
+              <Button
+                component="a"
+                href={googleLoginHref}
+                variant="default"
+                fullWidth
+                size="md"
+                leftSection={<IconBrandGoogle size={18} />}
+              >
+                Kontynuuj z Google
+              </Button>
+              <Divider label="lub załóż konto przez e-mail" labelPosition="center" />
+            </>
+          )}
 
           <RegisterForm
             onSubmit={handleSubmit}

@@ -42,9 +42,8 @@ const myMeetingsRoute = createRoute({
 const newMeetingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/meetings/new',
-  validateSearch: (search: Record<string, unknown>) => ({
-    from: typeof search.from === 'string' && search.from.trim() ? search.from : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): { from?: string } =>
+    typeof search.from === 'string' && search.from.trim() ? { from: search.from } : {},
   component: CreateMeetingPage,
 });
 
@@ -81,6 +80,8 @@ const publicProfileRoute = createRoute({
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
+  validateSearch: (search: Record<string, unknown>): { oauthError?: string } =>
+    typeof search.oauthError === 'string' ? { oauthError: search.oauthError } : {},
   component: LoginPage,
 });
 

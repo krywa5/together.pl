@@ -1590,4 +1590,44 @@ describe('together.pl API integration tests', () => {
     const afterJoin = (await joinRes.json()) as { waitlistCount: number; isOnWaitlist: boolean };
     expect(afterJoin).toMatchObject({ waitlistCount: 0, isOnWaitlist: false });
   });
+
+  it('exposes Google OAuth status, initiates CSRF-protected redirect, and validates callback state', async () => {
+    // Disabled when GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET are absent
+    const disabledStatus = await apiRequest('/api/v1/auth/google/status');
+    expect(disabledStatus.status).toBe(200);
+    expect(await disabledStatus.json()).toEqual({ enabled: false });
+
+    const disabledStart = await apiRequest('/api/v1/auth/google');
+    expect(disabledStart.status).toBe(503);
+
+    // Enable Google OAuth credentials in env
+    env.GOOGLE_CLIENT_ID = 'test-google-client-id.apps.googleusercontent.com';
+    env.GOOGLE_CLIENT_SECRET = 'test-google-client-secret';
+
+    const enabledStatus = await apiRequest('/api/v1/auth/google/status');
+    expect(enabledStatus.status).toBe(200);
+    expect(await enabledStatus.json()).toEqual({ enabled: true });
+
+    // Start OAuth flow -> 302 redirect to Google with CSRF state cookie
+    const startRes = await apiRequest('/api/v1/auth/google');
+    expect(startRes.status).toBe(302);
+    const location = startRes.headers.get('Location');
+    expect(location).toBeTruthy();
+    const redirectUrl = new URL(location!);
+    expect(redirectUrl.origin + redirectUrl.pathname).toBe(
+      'https://accounts.google.com/o/oauth2/v2/auth',
+    );
+    expect(redirectUrl.searchParams.get('client_id')).toBe(env.GOOGLE_CLIENT_ID);
+    expect(redirectUrl.searchParams.get('state')).toBeTruthy();
+    expect(startRes.headers.get('Set-Cookie')).toContain('together_oauth_state=');
+
+    // Callback with mismatched state -> 400 INVALID_OAUTH_STATE
+    const badCallback = await apiRequest(
+      '/api/v1/auth/google/callback?code=fake-code&state=wrong-state',
+      {
+        headers: { Cookie: 'together_oauth_state=different-state' },
+      },
+    );
+    expect(badCallback.status).toBe(400);
+  });
 });

@@ -8,6 +8,7 @@ export const users = sqliteTable(
     emailVerified: integer('email_verified', { mode: 'boolean' })
       .notNull()
       .default(false),
+    googleId: text('google_id'),
     passwordHash: text('password_hash').notNull(),
     firstName: text('first_name').notNull().default(''),
     lastName: text('last_name').notNull().default(''),
@@ -39,6 +40,7 @@ export const users = sqliteTable(
   },
   (table) => [
     uniqueIndex('users_email_unique').on(table.email),
+    uniqueIndex('users_google_id_unique').on(table.googleId),
     index('users_notify_geo_idx').on(table.notificationsEnabled, table.homeLat, table.homeLng),
   ],
 );

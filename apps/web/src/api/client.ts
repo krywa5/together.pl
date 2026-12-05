@@ -113,6 +113,10 @@ export const apiClient = {
     });
   },
 
+  getGoogleOAuthStatus(): Promise<{ enabled: boolean }> {
+    return request<{ enabled: boolean }>('/api/v1/auth/google/status');
+  },
+
   logout(): Promise<{ ok: boolean }> {
     return request<{ ok: boolean }>('/api/v1/auth/logout', {
       method: 'POST',

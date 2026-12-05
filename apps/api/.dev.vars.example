@@ -13,3 +13,10 @@ EMAIL_PROVIDER=dev
 GMAIL_USER=twoj.adres@gmail.com
 GMAIL_APP_PASS=xxxx xxxx xxxx xxxx
 GMAIL_FROM_NAME=together.pl
+
+# Opcjonalne logowanie przez Google OAuth 2.0:
+# W Google Cloud Console dodaj Authorized redirect URI:
+#   http://localhost:8787/api/v1/auth/google/callback  (lokalnie)
+#   https://together-pl.krywa5.workers.dev/api/v1/auth/google/callback  (produkcja)
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

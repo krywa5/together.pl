@@ -10,6 +10,8 @@ export interface Env {
   GMAIL_USER?: string;
   GMAIL_APP_PASS?: string;
   GMAIL_FROM_NAME?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 }
 
 export interface AppVariables {

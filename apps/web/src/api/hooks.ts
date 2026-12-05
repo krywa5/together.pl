@@ -20,6 +20,7 @@ import { apiClient, type ListMeetingsParams } from './client';
 
 export const queryKeys = {
   me: ['auth', 'me'] as const,
+  googleOAuthStatus: ['auth', 'google', 'status'] as const,
   blocks: ['safety', 'blocks'] as const,
   publicProfile: (userId: string) => ['users', 'profile', userId] as const,
   meetings: (params: ListMeetingsParams) => ['meetings', 'list', params] as const,
@@ -32,6 +33,15 @@ export function useCurrentUser() {
     queryKey: queryKeys.me,
     queryFn: () => apiClient.getMe(),
     staleTime: 60_000,
+    retry: false,
+  });
+}
+
+export function useGoogleOAuthStatus() {
+  return useQuery({
+    queryKey: queryKeys.googleOAuthStatus,
+    queryFn: () => apiClient.getGoogleOAuthStatus(),
+    staleTime: 5 * 60_000,
     retry: false,
   });
 }

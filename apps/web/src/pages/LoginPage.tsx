@@ -1,13 +1,27 @@
-import { Anchor, Card, Container, Stack, Text, Title } from '@mantine/core';
-import { Link, useNavigate } from '@tanstack/react-router';
+import {
+  Alert,
+  Anchor,
+  Button,
+  Card,
+  Container,
+  Divider,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core';
+import { IconAlertCircle, IconBrandGoogle } from '@tabler/icons-react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import type { LoginInput } from '@together/shared';
-import { useLogin } from '../api/hooks';
+import { resolveApiUrl } from '../api/client';
+import { useGoogleOAuthStatus, useLogin } from '../api/hooks';
 import { LoginForm } from '../features/auth/LoginForm';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const { oauthError } = useSearch({ from: '/login' });
   const login = useLogin();
+  const { data: googleStatus } = useGoogleOAuthStatus();
 
   const handleSubmit = async (values: LoginInput) => {
     const res = await login.mutateAsync(values);
@@ -19,6 +33,8 @@ export function LoginPage() {
     void navigate({ to: '/' });
   };
 
+  const googleLoginHref = resolveApiUrl('/api/v1/auth/google') ?? '/api/v1/auth/google';
+
   return (
     <Container size="xs" py="xl">
       <Card padding="xl" shadow="sm">
@@ -29,6 +45,30 @@ export function LoginPage() {
               Wejdź na swoje konto w together.pl, aby tworzyć spotkania i dołączać do innych.
             </Text>
           </div>
+
+          {oauthError && (
+            <Alert color="red" variant="light" icon={<IconAlertCircle size={16} />}>
+              {oauthError === 'cancelled'
+                ? 'Logowanie przez Google zostało anulowane.'
+                : 'Nie udało się dokończyć logowania przez Google. Spróbuj ponownie.'}
+            </Alert>
+          )}
+
+          {googleStatus?.enabled && (
+            <>
+              <Button
+                component="a"
+                href={googleLoginHref}
+                variant="default"
+                fullWidth
+                size="md"
+                leftSection={<IconBrandGoogle size={18} />}
+              >
+                Kontynuuj z Google
+              </Button>
+              <Divider label="lub e-mail i hasło" labelPosition="center" />
+            </>
+          )}
 
           <LoginForm
             onSubmit={handleSubmit}
