@@ -71,6 +71,7 @@ export interface ListMeetingsParams {
   mode?: MeetingMode;
   includeRejected?: boolean;
   includeArchived?: boolean;
+  onlyArchived?: boolean;
   participating?: boolean;
   mine?: boolean;
 }
@@ -160,6 +161,7 @@ export const apiClient = {
     if (params.mode) search.set('mode', params.mode);
     if (params.includeRejected) search.set('includeRejected', 'true');
     if (params.includeArchived) search.set('includeArchived', 'true');
+    if (params.onlyArchived) search.set('onlyArchived', 'true');
     if (params.participating) search.set('participating', 'true');
     if (params.mine) search.set('mine', 'true');
     const qs = search.toString();

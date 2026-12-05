@@ -566,6 +566,15 @@ describe('together.pl API integration tests', () => {
     expect(defaultIds).toContain(futureMeeting.id);
     expect(defaultIds).not.toContain(archivedMeeting.id);
 
+    // Explore with onlyArchived=true -> ONLY archived meetings!
+    const onlyArchivedRes = await apiRequest('/api/v1/meetings?onlyArchived=true', {
+      token: bob.token,
+    });
+    const onlyArchivedIds = (
+      (await onlyArchivedRes.json()) as { meetings: Array<{ id: string }> }
+    ).meetings.map((m) => m.id);
+    expect(onlyArchivedIds).toEqual([archivedMeeting.id]);
+
     // Explore with includeArchived=true -> includes archived too!
     const withArchivedRes = await apiRequest('/api/v1/meetings?includeArchived=true', {
       token: bob.token,

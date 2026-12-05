@@ -159,6 +159,10 @@ export const listMeetingsQuerySchema = z.object({
     .union([z.literal('true'), z.literal('false')])
     .transform((v) => v === 'true')
     .optional(),
+  onlyArchived: z
+    .union([z.literal('true'), z.literal('false')])
+    .transform((v) => v === 'true')
+    .optional(),
   participating: z
     .union([z.literal('true'), z.literal('false')])
     .transform((v) => v === 'true')

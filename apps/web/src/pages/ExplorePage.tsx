@@ -6,7 +6,6 @@ import {
   Group,
   Loader,
   Paper,
-  Radio,
   ScrollArea,
   SegmentedControl,
   Stack,
@@ -22,14 +21,12 @@ import { useCurrentUser, useMeetings, useRespondToMeeting } from '../api/hooks';
 import { MeetingCard } from '../components/MeetingCard';
 import { MeetingsMap } from '../components/MeetingsMap';
 
-type FilterTab = 'ALL' | 'NOW' | 'SCHEDULED';
-type ArchiveFilter = 'active' | 'archived';
+type FilterTab = 'ALL' | 'NOW' | 'SCHEDULED' | 'ARCHIVED';
 
 export function ExplorePage() {
   const navigate = useNavigate();
   const { data: user } = useCurrentUser();
   const [filter, setFilter] = useState<FilterTab>('ALL');
-  const [archiveFilter, setArchiveFilter] = useState<ArchiveFilter>('active');
   const [onlyWithinMyRadius, setOnlyWithinMyRadius] = useState(false);
 
   const hasHome = user?.homeLat !== null && user?.homeLng !== null && user !== null && user !== undefined;
@@ -38,7 +35,7 @@ export function ExplorePage() {
     mode: (filter === 'NOW' || filter === 'SCHEDULED' ? filter : undefined) as
       | MeetingMode
       | undefined,
-    includeArchived: archiveFilter === 'archived',
+    onlyArchived: filter === 'ARCHIVED' ? true : undefined,
     lat: onlyWithinMyRadius && hasHome ? (user.homeLat ?? undefined) : undefined,
     lng: onlyWithinMyRadius && hasHome ? (user.homeLng ?? undefined) : undefined,
     radiusKm:
@@ -143,36 +140,16 @@ export function ExplorePage() {
             <SegmentedControl
               fullWidth
               size="xs"
-              color="teal"
+              color={filter === 'ARCHIVED' ? 'gray' : 'teal'}
               value={filter}
               onChange={(v) => setFilter(v as FilterTab)}
               data={[
                 { value: 'ALL', label: 'Wszystkie' },
                 { value: 'NOW', label: 'Już teraz' },
                 { value: 'SCHEDULED', label: 'Zaplanowane' },
+                { value: 'ARCHIVED', label: 'Archiwalne' },
               ]}
             />
-
-            <Radio.Group
-              value={archiveFilter}
-              onChange={(v) => setArchiveFilter(v as ArchiveFilter)}
-              name="archiveFilter"
-            >
-              <Group gap="md">
-                <Radio
-                  value="active"
-                  label="Aktualne i przyszłe"
-                  size="xs"
-                  color="teal"
-                />
-                <Radio
-                  value="archived"
-                  label="Pokaż archiwalne"
-                  size="xs"
-                  color="teal"
-                />
-              </Group>
-            </Radio.Group>
 
             {hasHome && (
               <Switch

@@ -446,7 +446,9 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         continue;
       }
 
-      if (!query.includeArchived && !query.participating && archived) {
+      if (query.onlyArchived) {
+        if (!archived) continue;
+      } else if (!query.includeArchived && !query.participating && archived) {
         continue;
       }
 
