@@ -101,9 +101,9 @@ export const PublicProfilePage: React.FC = () => {
   };
 
   return (
-    <Container size="sm" py="sm">
+    <Container size="sm" py={{ base: 'xs', sm: 'sm' }} px={{ base: 0, sm: 'md' }}>
       <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
+        <Group justify="space-between" wrap="wrap" gap="xs">
           <Button
             component={Link}
             to="/"
@@ -139,7 +139,7 @@ export const PublicProfilePage: React.FC = () => {
           )}
         </Group>
 
-        <Card padding="xl" shadow="sm">
+        <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
           <Stack gap="lg">
             <Group gap="lg" align="center" wrap="wrap">
               <UserAvatar
@@ -216,34 +216,34 @@ export const PublicProfilePage: React.FC = () => {
 
             <Divider />
 
-            <SimpleGrid cols={3} spacing="sm">
-              <Paper withBorder p="md" radius="md" ta="center">
+            <SimpleGrid cols={3} spacing={{ base: 'xs', sm: 'sm' }}>
+              <Paper withBorder p={{ base: 'xs', sm: 'md' }} radius="md" ta="center">
                 <IconCalendarEvent size={20} color="var(--mantine-color-teal-6)" />
-                <Text fw={800} size="xl">
+                <Text fw={800} size="lg">
                   {profile.hostedCount}
                 </Text>
-                <Text size="xs" c="dimmed">
-                  Zorganizowanych
+                <Text size="xs" c="dimmed" style={{ wordBreak: 'break-word' }}>
+                  Organizował(a)
                 </Text>
               </Paper>
 
-              <Paper withBorder p="md" radius="md" ta="center">
+              <Paper withBorder p={{ base: 'xs', sm: 'md' }} radius="md" ta="center">
                 <IconUsers size={20} color="var(--mantine-color-blue-6)" />
-                <Text fw={800} size="xl">
+                <Text fw={800} size="lg">
                   {profile.attendedCount}
                 </Text>
                 <Text size="xs" c="dimmed">
-                  Odwiedzonych
+                  Odwiedzone
                 </Text>
               </Paper>
 
-              <Paper withBorder p="md" radius="md" ta="center">
+              <Paper withBorder p={{ base: 'xs', sm: 'md' }} radius="md" ta="center">
                 <IconHeartHandshake size={20} color="var(--mantine-color-grape-6)" />
-                <Text fw={800} size="xl">
+                <Text fw={800} size="lg">
                   {profile.endorsementsCount}
                 </Text>
                 <Text size="xs" c="dimmed">
-                  Poleceń
+                  Polecenia
                 </Text>
               </Paper>
             </SimpleGrid>

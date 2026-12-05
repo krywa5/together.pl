@@ -35,8 +35,8 @@ export const RegisterPage: React.FC = () => {
   const googleLoginHref = resolveApiUrl('/api/v1/auth/google') ?? '/api/v1/auth/google';
 
   return (
-    <Container size="sm" py="xl">
-      <Card padding="xl" shadow="sm">
+    <Container size="sm" py={{ base: 'md', sm: 'xl' }} px={{ base: 0, sm: 'md' }}>
+      <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
         <Stack gap="md">
           <div>
             <Title order={2}>Dołącz do together.pl</Title>

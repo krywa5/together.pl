@@ -109,9 +109,9 @@ export const MeetingCommentsSection: React.FC<MeetingCommentsSectionProps> = ({
       ) : (
         <Stack gap="sm">
           {comments.map((comment) => (
-            <Paper key={comment.id} withBorder p="md" radius="md">
+            <Paper key={comment.id} withBorder p={{ base: 'sm', sm: 'md' }} radius="md">
               <Stack gap={6}>
-                <Group justify="space-between" align="center" wrap="nowrap">
+                <Group justify="space-between" align="center" wrap="wrap" gap="xs">
                   <Group gap="xs" wrap="wrap">
                     <UserAvatar
                       name={comment.authorName}
@@ -222,7 +222,7 @@ export const MeetingCommentsSection: React.FC<MeetingCommentsSectionProps> = ({
         </form>
       ) : (
         <Alert color="gray" variant="light" icon={<IconLock size={16} />}>
-          <Group justify="space-between" align="center">
+          <Group justify="space-between" align="center" wrap="wrap" gap="xs">
             <Text size="sm">Zaloguj się, aby dodać komentarz pod tym spotkaniem.</Text>
             {onLoginClick && (
               <Button size="xs" color="teal" onClick={onLoginClick}>

@@ -103,7 +103,7 @@ export const UserSettingsPage: React.FC = () => {
   };
 
   return (
-    <Container size="md" py="sm">
+    <Container size="md" py={{ base: 'xs', sm: 'sm' }} px={{ base: 0, sm: 'md' }}>
       <Stack gap="lg">
         <div>
           <Group gap="sm" align="center">
@@ -155,7 +155,7 @@ export const UserSettingsPage: React.FC = () => {
           </Alert>
         )}
 
-        <Card padding="xl" shadow="sm">
+        <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
           <Stack gap="md">
             <Title order={4}>Awatar</Title>
             <AvatarSettingsSection
@@ -171,7 +171,7 @@ export const UserSettingsPage: React.FC = () => {
           </Stack>
         </Card>
 
-        <Card padding="xl" shadow="sm">
+        <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
           <Stack gap="md">
             <div>
               <Title order={4}>Dane osobowe i nazwa wyświetlana</Title>
@@ -199,7 +199,7 @@ export const UserSettingsPage: React.FC = () => {
           </Stack>
         </Card>
 
-        <Card padding="xl" shadow="sm">
+        <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
           <Stack gap="md">
             <div>
               <Title order={4}>Zmiana hasła</Title>
@@ -216,7 +216,7 @@ export const UserSettingsPage: React.FC = () => {
           </Stack>
         </Card>
 
-        <Card padding="xl" shadow="sm">
+        <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
           <Stack gap="md">
             <div>
               <Title order={4}>Zablokowani użytkownicy</Title>

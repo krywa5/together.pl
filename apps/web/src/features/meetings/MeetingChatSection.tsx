@@ -114,8 +114,8 @@ export const MeetingChatSection: React.FC<MeetingChatSectionProps> = ({
                 }}
               >
                 <Stack gap={4}>
-                  <Group justify="space-between" align="center" wrap="nowrap">
-                    <Group gap="xs">
+                  <Group justify="space-between" align="center" wrap="wrap" gap="xs">
+                    <Group gap="xs" wrap="wrap">
                       <UserAvatar
                         name={msg.authorName}
                         avatarUrl={msg.authorAvatarUrl}
@@ -165,8 +165,8 @@ export const MeetingChatSection: React.FC<MeetingChatSectionProps> = ({
       <form onSubmit={(e) => void handleSubmit(e)}>
         <Group align="flex-end" gap="xs" wrap="nowrap">
           <TextInput
-            style={{ flex: 1 }}
-            placeholder="Napisz wiadomość do uczestników..."
+            style={{ flex: 1, minWidth: 0 }}
+            placeholder="Napisz do uczestników..."
             value={content}
             maxLength={1000}
             onChange={(e) => setContent(e.currentTarget.value)}
@@ -175,6 +175,7 @@ export const MeetingChatSection: React.FC<MeetingChatSectionProps> = ({
           <Button
             type="submit"
             color="teal"
+            px={{ base: 'sm', sm: 'md' }}
             loading={isSending}
             disabled={!content.trim()}
             leftSection={<IconSend size={15} />}

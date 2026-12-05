@@ -17,6 +17,7 @@ import {
   Text,
   Title,
 } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
 import {
   IconArrowLeft,
   IconBellOff,
@@ -82,6 +83,7 @@ import {
   showConfirmHardDeleteMeetingToast,
   showConfirmLeaveMeetingToast,
 } from '../lib/confirmLeaveToast';
+import { canUseNativeShare, shareLink } from '../lib/share';
 
 export const MeetingDetailsPage: React.FC = () => {
   const { meetingId } = useParams({ from: '/meetings/$meetingId' });
@@ -107,6 +109,7 @@ export const MeetingDetailsPage: React.FC = () => {
     targetId: string;
     targetLabel: string;
   } | null>(null);
+  const isMobile = useMediaQuery('(max-width: 48em)');
 
   if (isLoading) {
     return (
@@ -246,17 +249,22 @@ export const MeetingDetailsPage: React.FC = () => {
       ? `${window.location.origin}/meetings/${meeting.id}`
       : `/meetings/${meeting.id}`;
 
-  const handleCopyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(meetingUrl);
+  const handleShareMeeting = async () => {
+    const outcome = await shareLink({
+      title: `${meeting.title} — together.pl`,
+      text: `Spotkanie w ${meeting.locationName} (${formattedDate})`,
+      url: meetingUrl,
+    });
+
+    if (outcome === 'copied') {
       notifications.show({
         title: 'Skopiowano link',
         message: 'Możesz teraz udostępnić link do spotkania znajomym.',
         color: 'teal',
       });
-    } catch {
+    } else if (outcome === 'failed') {
       notifications.show({
-        title: 'Nie udało się skopiować linku',
+        title: 'Nie udało się udostępnić linku',
         message: meetingUrl,
         color: 'yellow',
       });
@@ -264,28 +272,30 @@ export const MeetingDetailsPage: React.FC = () => {
   };
 
   return (
-    <Container size="md" py="sm">
+    <Container size="md" py={{ base: 'xs', sm: 'sm' }} px={{ base: 0, sm: 'md' }}>
       <Stack gap="md">
-        <Group justify="space-between" wrap="wrap">
+        <Group justify="space-between" wrap="wrap" gap="xs">
           <Button
             component={Link}
             to="/"
             variant="subtle"
             color="gray"
+            size="xs"
+            px="xs"
             leftSection={<IconArrowLeft size={16} />}
           >
-            Wróć do mapy spotkań
+            Wróć do mapy
           </Button>
 
-          <Group gap="xs">
+          <Group gap="xs" wrap="wrap">
             <Button
               variant="light"
               color="teal"
               size="xs"
               leftSection={<IconShare size={15} />}
-              onClick={() => void handleCopyLink()}
+              onClick={() => void handleShareMeeting()}
             >
-              Kopiuj link
+              {canUseNativeShare() ? 'Udostępnij' : 'Kopiuj link'}
             </Button>
 
             {!meeting.isArchived && meeting.status !== 'CANCELLED' && (
@@ -357,10 +367,10 @@ export const MeetingDetailsPage: React.FC = () => {
           </Group>
         </Group>
 
-        <Card padding="xl" shadow="sm">
+        <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
           <Stack gap="md">
-            <Group justify="space-between" align="flex-start">
-              <Group gap="xs">
+            <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
+              <Group gap="xs" wrap="wrap">
                 {meeting.mode === 'NOW' ? (
                   <Badge color="orange" size="lg" leftSection={<IconFlame size={15} />}>
                     Już tu jestem!
@@ -471,7 +481,7 @@ export const MeetingDetailsPage: React.FC = () => {
 
             {meeting.description && <Text size="md">{meeting.description}</Text>}
 
-            <MeetingsMap meetings={[meeting]} height={280} />
+            <MeetingsMap meetings={[meeting]} height={isMobile ? 220 : 280} />
 
             <Divider />
 
@@ -908,15 +918,15 @@ export const MeetingDetailsPage: React.FC = () => {
               })()}
 
             <Tabs defaultValue="comments" color="teal">
-              <Tabs.List mb="md">
+              <Tabs.List mb="md" grow={Boolean(isMobile)}>
                 <Tabs.Tab value="comments" leftSection={<IconMessageCircle size={15} />}>
-                  Komentarze publiczne ({meeting.comments.length})
+                  Komentarze ({meeting.comments.length})
                 </Tabs.Tab>
                 <Tabs.Tab
                   value="chat"
                   leftSection={canAccessChat ? <IconMessages size={15} /> : <IconLock size={15} />}
                 >
-                  Czat uczestników{canAccessChat && chatData ? ` (${chatData.messages.length})` : ''}
+                  Czat{canAccessChat && chatData ? ` (${chatData.messages.length})` : ''}
                 </Tabs.Tab>
               </Tabs.List>
 

@@ -37,8 +37,8 @@ export const LoginPage: React.FC = () => {
   const googleLoginHref = resolveApiUrl('/api/v1/auth/google') ?? '/api/v1/auth/google';
 
   return (
-    <Container size="xs" py="xl">
-      <Card padding="xl" shadow="sm">
+    <Container size="xs" py={{ base: 'md', sm: 'xl' }} px={{ base: 0, sm: 'md' }}>
+      <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
         <Stack gap="md">
           <div>
             <Title order={2}>Zaloguj się</Title>

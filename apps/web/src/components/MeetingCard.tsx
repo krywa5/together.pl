@@ -74,7 +74,7 @@ export const MeetingCard: React.FC<MeetingCardProps> = ({
 
   return (
     <Card
-      padding="md"
+      p={{ base: 'sm', sm: 'md' }}
       shadow={highlighted ? 'md' : 'xs'}
       style={{
         borderColor: highlighted ? 'var(--mantine-color-teal-5)' : undefined,
@@ -88,8 +88,8 @@ export const MeetingCard: React.FC<MeetingCardProps> = ({
       onClick={() => onSelect?.(meeting)}
     >
       <Stack gap="xs">
-        <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <Group gap={6} wrap="wrap">
+        <Group justify="space-between" align="flex-start" wrap="wrap" gap="xs">
+          <Group gap={6} wrap="wrap" style={{ flex: 1, minWidth: 0 }}>
             {isArchived ? (
               <Badge
                 color="gray"
@@ -215,10 +215,11 @@ export const MeetingCard: React.FC<MeetingCardProps> = ({
             justify="flex-end"
             gap="xs"
             mt={4}
+            wrap="wrap"
             onClick={(e) => e.stopPropagation()}
           >
             {isAccepted ? (
-              <Group gap="xs">
+              <Group gap="xs" wrap="wrap">
                 <Badge
                   color={isArchived ? 'gray' : 'teal'}
                   size="lg"

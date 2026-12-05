@@ -85,7 +85,7 @@ export const EditMeetingPage: React.FC = () => {
   };
 
   return (
-    <Container size="md" py="sm">
+    <Container size="md" py={{ base: 'xs', sm: 'sm' }} px={{ base: 0, sm: 'md' }}>
       <Stack gap="md">
         <Group>
           <Button
@@ -103,7 +103,7 @@ export const EditMeetingPage: React.FC = () => {
           </Button>
         </Group>
 
-        <Card padding="xl" shadow="sm">
+        <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
           <Stack gap="lg">
             <div>
               <Title order={2}>Edytuj spotkanie</Title>

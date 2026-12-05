@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box, Button, Paper, Stack, Text } from '@mantine/core';
 import {
   Circle,
@@ -21,6 +21,8 @@ import { clusterGeoItems } from '../lib/cluster';
 export interface MeetingsMapProps {
   meetings: MeetingSummary[];
   homeLocation?: { lat: number; lng: number; radiusKm: number } | null;
+  userGpsLocation?: { lat: number; lng: number } | null;
+  flyToTarget?: [number, number] | null;
   selectedMeetingId?: string | null;
   onSelectMeeting?: (meeting: MeetingSummary) => void;
   height?: string | number;
@@ -46,6 +48,26 @@ const clusterIcon = (count: number, hasLiveNow: boolean) => {
     iconAnchor: [20, 20],
     popupAnchor: [0, -22],
   });
+};
+
+const gpsDotIcon = () => {
+  return L.divIcon({
+    className: '',
+    html: '<div class="together-gps-dot"></div>',
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+    popupAnchor: [0, -10],
+  });
+};
+
+const MapFlyController: React.FC<{ target: [number, number] | null }> = ({ target }) => {
+  const map = useMap();
+  useEffect(() => {
+    if (target) {
+      map.flyTo(target, Math.max(map.getZoom(), 13), { duration: 0.65 });
+    }
+  }, [map, target]);
+  return null;
 };
 
 const ClusteredMarkers: React.FC<{
@@ -165,17 +187,21 @@ const ClusteredMarkers: React.FC<{
 export const MeetingsMap: React.FC<MeetingsMapProps> = ({
   meetings,
   homeLocation,
+  userGpsLocation,
+  flyToTarget = null,
   onSelectMeeting,
   height = 'calc(100vh - 196px)',
 }) => {
   const firstMeeting = meetings[0];
-  const center: [number, number] = homeLocation
-    ? [homeLocation.lat, homeLocation.lng]
-    : firstMeeting
-      ? [firstMeeting.lat, firstMeeting.lng]
-      : POLAND_CENTER;
+  const center: [number, number] = userGpsLocation
+    ? [userGpsLocation.lat, userGpsLocation.lng]
+    : homeLocation
+      ? [homeLocation.lat, homeLocation.lng]
+      : firstMeeting
+        ? [firstMeeting.lat, firstMeeting.lng]
+        : POLAND_CENTER;
 
-  const zoom = homeLocation ? 12 : firstMeeting ? 11 : 6;
+  const zoom = userGpsLocation ? 13 : homeLocation ? 12 : firstMeeting ? 11 : 6;
 
   return (
     <Paper withBorder radius="lg" style={{ overflow: 'hidden', height }}>
@@ -185,6 +211,20 @@ export const MeetingsMap: React.FC<MeetingsMapProps> = ({
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
+          <MapFlyController target={flyToTarget} />
+
+          {userGpsLocation && (
+            <Marker
+              position={[userGpsLocation.lat, userGpsLocation.lng]}
+              icon={gpsDotIcon()}
+            >
+              <Popup>
+                <Text size="sm" fw={600}>
+                  Twoja bieżąca pozycja (GPS)
+                </Text>
+              </Popup>
+            </Marker>
+          )}
 
           {homeLocation && (
             <>

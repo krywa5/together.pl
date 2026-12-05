@@ -85,8 +85,8 @@ export const CreateMeetingPage: React.FC = () => {
     : undefined;
 
   return (
-    <Container size="md" py="sm">
-      <Card padding="xl" shadow="sm">
+    <Container size="md" py={{ base: 'xs', sm: 'sm' }} px={{ base: 0, sm: 'md' }}>
+      <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
         <Stack gap="lg">
           <div>
             <Title order={2}>

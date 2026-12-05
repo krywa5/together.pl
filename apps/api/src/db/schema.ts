@@ -268,8 +268,29 @@ export const emailLogs = sqliteTable(
   (table) => [index('email_logs_created_idx').on(table.createdAt)],
 );
 
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    userAgent: text('user_agent'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('push_subscriptions_endpoint_unique').on(table.endpoint),
+    index('push_subscriptions_user_idx').on(table.userId),
+  ],
+);
+
 export type UserRow = typeof users.$inferSelect;
 export type MeetingRow = typeof meetings.$inferSelect;
 export type MeetingResponseRow = typeof meetingResponses.$inferSelect;
 export type MeetingCommentRow = typeof meetingComments.$inferSelect;
 export type EmailLogRow = typeof emailLogs.$inferSelect;
+export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;

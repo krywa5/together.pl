@@ -3,8 +3,10 @@ import type { ReactNode } from 'react';
 import {
   Anchor,
   AppShell,
+  Box,
   Button,
   Container,
+  Divider,
   Group,
   Menu,
   Text,
@@ -13,7 +15,9 @@ import {
 import {
   IconCalendarCheck,
   IconCompass,
+  IconDownload,
   IconFlag,
+  IconLogin,
   IconLogout,
   IconMapPinPlus,
   IconSettings,
@@ -23,8 +27,10 @@ import {
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import { useCurrentUser, useLogout } from '../api/hooks';
+import { usePwaInstall } from '../lib/pwa';
 import { AdminBadgeIcon } from './AdminBadgeIcon';
 import { ColorSchemeToggle } from './ColorSchemeToggle';
+import { PwaInstallBanner } from './PwaInstallBanner';
 import { UserAvatar } from './UserAvatar';
 
 export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -32,6 +38,7 @@ export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
   const logout = useLogout();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const { canInstallNative, promptInstall } = usePwaInstall();
 
   const handleLogout = async () => {
     await logout.mutateAsync();
@@ -43,40 +50,57 @@ export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
     void navigate({ to: '/' });
   };
 
+  const isExplore = pathname === '/';
+  const isMyMeetings = pathname === '/my-meetings';
+  const isNewMeeting = pathname === '/meetings/new';
+  const isAccount =
+    pathname === '/profile' ||
+    pathname === '/settings' ||
+    pathname === '/admin/reports' ||
+    pathname === '/login' ||
+    pathname === '/register';
+
+  const year = new Date().getFullYear();
+
   return (
-    <AppShell header={{ height: 68 }} footer={{ height: 44 }} padding="md">
+    <AppShell
+      header={{ height: { base: 56, sm: 68 } }}
+      footer={{ height: { base: 0, sm: 44 } }}
+      padding={{ base: 'xs', sm: 'md' }}
+    >
       <AppShell.Header>
-        <Container size="xl" h="100%">
-          <Group h="100%" justify="space-between">
-            <Group gap="xl">
+        <Container size="xl" h="100%" px={{ base: 'sm', sm: 'md' }}>
+          <Group h="100%" justify="space-between" wrap="nowrap" gap="xs">
+            <Group gap="lg" wrap="nowrap" style={{ minWidth: 0 }}>
               <UnstyledButton component={Link} to="/">
-                <Group gap={8}>
-                  <IconUsersGroup size={28} color="var(--mantine-color-teal-6)" />
-                  <Text
-                    fw={800}
-                    size="xl"
-                    style={{ letterSpacing: '-0.03em' }}
-                  >
+                <Group gap={7} wrap="nowrap">
+                  <IconUsersGroup size={26} color="var(--mantine-color-teal-6)" />
+                  <Text fw={800} size="lg" style={{ letterSpacing: '-0.03em' }}>
                     together<Text span c="teal.6" inherit>.pl</Text>
                   </Text>
                 </Group>
               </UnstyledButton>
 
-              <Group gap="xs">
+              {/* Desktop & Tablet top navigation (hidden on phones where Bottom Tab Bar is used) */}
+              <Group gap={6} visibleFrom="sm" wrap="nowrap">
                 <Button
                   component={Link}
                   to="/"
-                  variant={pathname === '/' ? 'light' : 'subtle'}
+                  size="sm"
+                  px={{ sm: 'xs', md: 'sm' }}
+                  variant={isExplore ? 'light' : 'subtle'}
                   color="teal"
                   leftSection={<IconCompass size={17} />}
                 >
-                  Spotkania w okolicy
+                  Spotkania
                 </Button>
                 {user && (
                   <Button
                     component={Link}
                     to="/my-meetings"
-                    variant={pathname === '/my-meetings' ? 'light' : 'subtle'}
+                    size="sm"
+                    px={{ sm: 'xs', md: 'sm' }}
+                    variant={isMyMeetings ? 'light' : 'subtle'}
                     color="teal"
                     leftSection={<IconCalendarCheck size={17} />}
                   >
@@ -86,7 +110,9 @@ export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
                 <Button
                   component={Link}
                   to="/meetings/new"
-                  variant={pathname === '/meetings/new' ? 'filled' : 'light'}
+                  size="sm"
+                  px={{ sm: 'xs', md: 'sm' }}
+                  variant={isNewMeeting ? 'filled' : 'light'}
                   color="teal"
                   leftSection={<IconMapPinPlus size={17} />}
                 >
@@ -95,20 +121,20 @@ export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
               </Group>
             </Group>
 
-            <Group gap="sm">
+            <Group gap="xs" wrap="nowrap">
               <ColorSchemeToggle />
               {user ? (
                 <Menu shadow="md" width={230} position="bottom-end">
                   <Menu.Target>
-                    <UnstyledButton>
-                      <Group gap="xs">
+                    <UnstyledButton aria-label="Menu użytkownika">
+                      <Group gap="xs" wrap="nowrap">
                         <UserAvatar
                           name={user.displayName}
                           avatarUrl={user.avatarUrl}
                           color="teal"
                           size="sm"
                         />
-                        <Text size="sm" fw={600}>
+                        <Text size="sm" fw={600} visibleFrom="md" lineClamp={1} maw={160}>
                           {user.displayName}
                         </Text>
                         {user.role === 'ADMIN' && <AdminBadgeIcon size={15} />}
@@ -116,7 +142,7 @@ export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
                     </UnstyledButton>
                   </Menu.Target>
                   <Menu.Dropdown>
-                    <Menu.Label>{user.email}</Menu.Label>
+                    <Menu.Label>{user.displayName} · {user.email}</Menu.Label>
                     <Menu.Item
                       leftSection={<IconUserCog size={15} />}
                       onClick={() => void navigate({ to: '/profile' })}
@@ -129,6 +155,15 @@ export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
                     >
                       Ustawienia powiadomień
                     </Menu.Item>
+                    {canInstallNative && (
+                      <Menu.Item
+                        color="teal"
+                        leftSection={<IconDownload size={15} />}
+                        onClick={() => void promptInstall()}
+                      >
+                        Zainstaluj aplikację
+                      </Menu.Item>
+                    )}
                     {user.role === 'ADMIN' && (
                       <Menu.Item
                         color="red"
@@ -150,11 +185,35 @@ export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
                 </Menu>
               ) : (
                 <>
-                  <Button component={Link} to="/login" variant="subtle" color="gray">
+                  <Button
+                    component={Link}
+                    to="/login"
+                    variant="subtle"
+                    color="gray"
+                    size="xs"
+                    visibleFrom="sm"
+                  >
                     Zaloguj się
                   </Button>
-                  <Button component={Link} to="/register" color="teal">
+                  <Button
+                    component={Link}
+                    to="/register"
+                    color="teal"
+                    size="xs"
+                    visibleFrom="sm"
+                  >
                     Załóż konto
+                  </Button>
+                  <Button
+                    component={Link}
+                    to="/login"
+                    color="teal"
+                    variant="light"
+                    size="xs"
+                    hiddenFrom="sm"
+                    leftSection={<IconLogin size={15} />}
+                  >
+                    Zaloguj
                   </Button>
                 </>
               )}
@@ -163,15 +222,41 @@ export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
         </Container>
       </AppShell.Header>
 
-      <AppShell.Main>
-        <Container size="xl">{children}</Container>
+      <AppShell.Main className="together-main-content">
+        <Container size="xl" px={{ base: 2, sm: 'md' }}>
+          <PwaInstallBanner />
+          {children}
+
+          {/* Mobile inline footer placed naturally above Bottom Tab Bar */}
+          <Box hiddenFrom="sm" mt="xl" pt="sm">
+            <Divider mb="sm" />
+            <Group justify="center" gap="xs" wrap="wrap">
+              <Text size="xs" c="dimmed">
+                © by Krystian Wasilewski {year}
+              </Text>
+              <Text size="xs" c="dimmed">
+                ·
+              </Text>
+              <Anchor component={Link} to="/privacy" size="xs" c="dimmed">
+                Prywatność
+              </Anchor>
+              <Text size="xs" c="dimmed">
+                ·
+              </Text>
+              <Anchor component={Link} to="/terms" size="xs" c="dimmed">
+                Regulamin
+              </Anchor>
+            </Group>
+          </Box>
+        </Container>
       </AppShell.Main>
 
-      <AppShell.Footer>
+      {/* Desktop & Tablet fixed footer */}
+      <AppShell.Footer visibleFrom="sm">
         <Container size="xl" h="100%">
           <Group h="100%" justify="center" align="center" gap="md">
             <Text size="xs" c="dimmed">
-              © by Krystian Wasilewski {new Date().getFullYear()}
+              © by Krystian Wasilewski {year}
             </Text>
             <Text size="xs" c="dimmed">
               ·
@@ -188,6 +273,53 @@ export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
           </Group>
         </Container>
       </AppShell.Footer>
+
+      {/* Mobile Bottom Tab Bar (< 768px) */}
+      <Box component="nav" aria-label="Nawigacja mobilna" className="together-mobile-nav" hiddenFrom="sm">
+        <Group gap={0} wrap="nowrap" h={58}>
+          <Link
+            to="/"
+            className={`together-mobile-nav__item${isExplore ? ' together-mobile-nav__item--active' : ''}`}
+          >
+            <IconCompass size={21} />
+            <Text size="10px" fw={isExplore ? 700 : 500} lh={1.2}>
+              Odkrywaj
+            </Text>
+          </Link>
+
+          <Link
+            to="/my-meetings"
+            className={`together-mobile-nav__item${isMyMeetings ? ' together-mobile-nav__item--active' : ''}`}
+          >
+            <IconCalendarCheck size={21} />
+            <Text size="10px" fw={isMyMeetings ? 700 : 500} lh={1.2}>
+              Moje
+            </Text>
+          </Link>
+
+          <Link
+            to="/meetings/new"
+            className={`together-mobile-nav__item${isNewMeeting ? ' together-mobile-nav__item--active' : ''}`}
+          >
+            <span className="together-mobile-nav__add">
+              <IconMapPinPlus size={17} />
+            </span>
+            <Text size="10px" fw={700} c="teal.6" lh={1.2}>
+              Dodaj
+            </Text>
+          </Link>
+
+          <Link
+            to={user ? '/profile' : '/login'}
+            className={`together-mobile-nav__item${isAccount ? ' together-mobile-nav__item--active' : ''}`}
+          >
+            {user ? <IconUserCog size={21} /> : <IconLogin size={21} />}
+            <Text size="10px" fw={isAccount ? 700 : 500} lh={1.2}>
+              {user ? 'Profil' : 'Zaloguj'}
+            </Text>
+          </Link>
+        </Group>
+      </Box>
     </AppShell>
   );
 };

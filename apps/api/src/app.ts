@@ -4,16 +4,19 @@ import { cors } from 'hono/cors';
 import { createDb } from './db/index.js';
 import { attachUserMiddleware } from './lib/jwt.js';
 import { createEmailService, type EmailService } from './services/email.js';
+import { createPushService, type PushService } from './services/webPush.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createSettingsRouter } from './routes/settings.js';
 import { createProfileRouter } from './routes/profile.js';
 import { createMeetingsRouter } from './routes/meetings.js';
 import { createSafetyRouter } from './routes/safety.js';
+import { createPushRouter } from './routes/push.js';
 import { createDevRouter } from './routes/dev.js';
 import type { AppBindings } from './types.js';
 
 export interface CreateAppOptions {
   emailService?: EmailService;
+  pushService?: PushService;
   awaitNotifications?: boolean;
 }
 
@@ -60,6 +63,7 @@ export function createApp(options: CreateAppOptions = {}) {
     const db = createDb(c.env.DB);
     c.set('db', db);
     c.set('emailService', options.emailService ?? createEmailService(c.env, db, c.req.url));
+    c.set('pushService', options.pushService ?? createPushService(c.env, db));
     await next();
   });
 
@@ -80,6 +84,7 @@ export function createApp(options: CreateAppOptions = {}) {
     '/api/v1/safety',
     createSafetyRouter({ awaitNotifications: options.awaitNotifications }),
   );
+  app.route('/api/v1/push', createPushRouter());
   app.route('/api/v1/dev', createDevRouter());
 
   app.doc('/api/v1/doc', {

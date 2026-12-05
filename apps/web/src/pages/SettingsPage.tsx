@@ -6,6 +6,7 @@ import { notifications } from '@mantine/notifications';
 import type { UpdateSettingsInput } from '@together/shared';
 import { useCurrentUser, useUpdateSettings } from '../api/hooks';
 import { NotificationSettingsForm } from '../features/settings/NotificationSettingsForm';
+import { PushNotificationsCard } from '../features/settings/PushNotificationsCard';
 
 export const SettingsPage: React.FC = () => {
   const { data: user, isLoading } = useCurrentUser();
@@ -43,34 +44,38 @@ export const SettingsPage: React.FC = () => {
   };
 
   return (
-    <Container size="md" py="sm">
-      <Card padding="xl" shadow="sm">
-        <Stack gap="lg">
-          <div>
-            <Title order={2}>Ustawienia powiadomień</Title>
-            <Text size="sm" c="dimmed">
-              Zdecyduj, czy chcesz otrzymywać maile o nowych spotkaniach w okolicy i określ promień
-              (0–100 km) wokół swojej lokalizacji.
-            </Text>
-          </div>
+    <Container size="md" py={{ base: 'xs', sm: 'sm' }} px={{ base: 0, sm: 'md' }}>
+      <Stack gap="md">
+        <PushNotificationsCard />
 
-          <NotificationSettingsForm
-            key={user.id}
-            initialValues={{
-              notificationsEnabled: user.notificationsEnabled,
-              commentNotificationsEnabled: user.commentNotificationsEnabled,
-              notificationRadiusKm: user.notificationRadiusKm,
-              notificationCategories: user.notificationCategories,
-              homeLat: user.homeLat,
-              homeLng: user.homeLng,
-              homeLocationLabel: user.homeLocationLabel,
-            }}
-            onSubmit={handleSubmit}
-            isSubmitting={updateSettings.isPending}
-            serverError={updateSettings.error?.message ?? null}
-          />
-        </Stack>
-      </Card>
+        <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
+          <Stack gap="lg">
+            <div>
+              <Title order={2}>Ustawienia powiadomień</Title>
+              <Text size="sm" c="dimmed">
+                Zdecyduj, czy chcesz otrzymywać powiadomienia e-mail i Push o nowych spotkaniach w
+                okolicy oraz określ promień (0–100 km) wokół swojej lokalizacji.
+              </Text>
+            </div>
+
+            <NotificationSettingsForm
+              key={user.id}
+              initialValues={{
+                notificationsEnabled: user.notificationsEnabled,
+                commentNotificationsEnabled: user.commentNotificationsEnabled,
+                notificationRadiusKm: user.notificationRadiusKm,
+                notificationCategories: user.notificationCategories,
+                homeLat: user.homeLat,
+                homeLng: user.homeLng,
+                homeLocationLabel: user.homeLocationLabel,
+              }}
+              onSubmit={handleSubmit}
+              isSubmitting={updateSettings.isPending}
+              serverError={updateSettings.error?.message ?? null}
+            />
+          </Stack>
+        </Card>
+      </Stack>
     </Container>
   );
 };

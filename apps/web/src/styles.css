@@ -2,6 +2,11 @@ body {
   background-color: #f8fafc;
 }
 
+#root,
+.together-main-content {
+  overflow-x: clip;
+}
+
 [data-mantine-color-scheme='dark'] body {
   background-color: var(--mantine-color-dark-8);
 }
@@ -72,4 +77,86 @@ body {
 
 .together-cluster:hover {
   transform: scale(1.1);
+}
+
+/* Mobile bottom tab bar */
+.together-mobile-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 200;
+  background-color: light-dark(rgba(255, 255, 255, 0.96), rgba(26, 27, 30, 0.96));
+  backdrop-filter: blur(10px);
+  border-top: 1px solid light-dark(var(--mantine-color-gray-2), var(--mantine-color-dark-4));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Native-like standalone PWA behavior */
+@media (display-mode: standalone) {
+  .mantine-AppShell-header {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+}
+
+.together-gps-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25);
+}
+
+.together-mobile-nav__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  flex: 1;
+  color: light-dark(var(--mantine-color-gray-6), var(--mantine-color-dark-1));
+  text-decoration: none;
+  transition: color 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.together-mobile-nav__item--active {
+  color: var(--mantine-color-teal-6);
+}
+
+.together-mobile-nav__add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 26px;
+  border-radius: 999px;
+  background-color: var(--mantine-color-teal-6);
+  color: #ffffff;
+}
+
+/* Prevent horizontal overflow on small screens (360px+) */
+@media (max-width: 48em) {
+  .together-main-content {
+    padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mantine-Notifications-root {
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+}
+
+@media (max-width: 28em) {
+  .together-filter-segmented .mantine-SegmentedControl-label {
+    padding-left: 4px;
+    padding-right: 4px;
+    font-size: 11px;
+  }
 }

@@ -14,6 +14,17 @@ import { RouterProvider } from '@tanstack/react-router';
 import 'dayjs/locale/pl';
 import { theme } from './theme';
 import { router } from './router';
+import { initPwaInstallListener, registerServiceWorker } from './lib/pwa';
+
+initPwaInstallListener();
+if (import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    void registerServiceWorker();
+  });
+} else {
+  // Register SW in dev too so Web Push and PWA install can be tested locally on localhost
+  void registerServiceWorker();
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {

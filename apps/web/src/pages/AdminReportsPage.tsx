@@ -96,7 +96,7 @@ export const AdminReportsPage: React.FC = () => {
   };
 
   return (
-    <Container size="md" py="sm">
+    <Container size="md" py={{ base: 'xs', sm: 'sm' }} px={{ base: 0, sm: 'md' }}>
       <Stack gap="md">
         <Group justify="space-between" wrap="wrap">
           <Button
@@ -113,7 +113,7 @@ export const AdminReportsPage: React.FC = () => {
           </Badge>
         </Group>
 
-        <Card padding="xl" shadow="sm">
+        <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
           <Stack gap="md">
             <div>
               <Group gap="xs">
@@ -182,7 +182,7 @@ export const AdminReportsPage: React.FC = () => {
                           {report.reporterEmail})
                         </Text>
 
-                        <Group justify="flex-end" gap="xs" mt={4}>
+                        <Group justify="flex-end" gap="xs" mt={4} wrap="wrap">
                           {report.targetType === 'USER' && (
                             <Button
                               size="xs"

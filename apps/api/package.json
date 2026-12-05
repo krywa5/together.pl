@@ -11,7 +11,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply together-db --local --force",
-    "db:migrate:remote": "wrangler d1 migrations apply together-db --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply together-db --remote",
+    "vapid:generate": "node scripts/generate-vapid.mjs"
   },
   "dependencies": {
     "@hono/swagger-ui": "^0.5.1",

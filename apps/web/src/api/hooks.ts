@@ -8,6 +8,8 @@ import type {
   ForgotPasswordInput,
   LoginInput,
   MeetingDecision,
+  PushSubscriptionInput,
+  PushUnsubscribeInput,
   RegisterInput,
   ResetPasswordInput,
   UpdateArrivalStatusInput,
@@ -23,6 +25,7 @@ export const queryKeys = {
   googleOAuthStatus: ['auth', 'google', 'status'] as const,
   blocks: ['safety', 'blocks'] as const,
   adminReports: ['safety', 'admin', 'reports'] as const,
+  pushConfig: ['push', 'config'] as const,
   publicProfile: (userId: string) => ['users', 'profile', userId] as const,
   meetings: (params: ListMeetingsParams) => ['meetings', 'list', params] as const,
   meeting: (id: string) => ['meetings', 'detail', id] as const,
@@ -376,6 +379,45 @@ export const useLeaveWaitlist = () => {
     mutationFn: (meetingId: string) => apiClient.leaveWaitlist(meetingId),
     onSuccess: (updated) => {
       qc.setQueryData(queryKeys.meeting(updated.id), updated);
+    },
+  });
+};
+
+export const usePushConfig = () => {
+  return useQuery({
+    queryKey: queryKeys.pushConfig,
+    queryFn: () => apiClient.getPushConfig(),
+    staleTime: 60_000,
+    retry: false,
+  });
+};
+
+export const useSubscribePush = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PushSubscriptionInput) => apiClient.subscribePush(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.pushConfig });
+    },
+  });
+};
+
+export const useUnsubscribePush = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: PushUnsubscribeInput) => apiClient.unsubscribePush(input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.pushConfig });
+    },
+  });
+};
+
+export const useSendTestPush = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiClient.sendTestPush(),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.pushConfig });
     },
   });
 };

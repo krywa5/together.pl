@@ -18,7 +18,7 @@ export const PrivacyPolicyPage: React.FC = () => {
   const year = new Date().getFullYear();
 
   return (
-    <Container size="md" py="sm">
+    <Container size="md" py={{ base: 'xs', sm: 'sm' }} px={{ base: 0, sm: 'md' }}>
       <Stack gap="md">
         <Group>
           <Button
@@ -32,7 +32,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           </Button>
         </Group>
 
-        <Card padding="xl" shadow="sm">
+        <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
           <Stack gap="lg">
             <Group gap="xs" align="center">
               <IconShieldCheck size={28} color="var(--mantine-color-teal-6)" />

@@ -63,6 +63,7 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [flyTarget, setFlyTarget] = useState<[number, number] | null>(null);
 
@@ -108,16 +109,24 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
       return;
     }
     setSearchError(null);
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const lat = Number(pos.coords.latitude.toFixed(6));
         const lng = Number(pos.coords.longitude.toFixed(6));
         onChange({ lat, lng, label: 'Moja bieżąca lokalizacja' });
         setFlyTarget([lat, lng]);
+        setLocating(false);
       },
-      () => {
-        setSearchError('Nie udało się pobrać bieżącej lokalizacji. Kliknij punkt na mapie.');
+      (err) => {
+        setLocating(false);
+        setSearchError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Brak zgody na dostęp do lokalizacji GPS. Zezwól w ustawieniach przeglądarki lub kliknij na mapie.'
+            : 'Nie udało się pobrać bieżącej lokalizacji. Kliknij punkt na mapie.',
+        );
       },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
     );
   };
 
@@ -159,6 +168,7 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
               color="teal"
               title="Użyj mojej bieżącej lokalizacji"
               aria-label="Użyj mojej bieżącej lokalizacji"
+              loading={locating}
               onClick={handleGeolocate}
             >
               <IconCurrentLocation size={18} />
@@ -174,7 +184,7 @@ export const LocationPickerMap: React.FC<LocationPickerMapProps> = ({
       )}
 
       <Paper withBorder radius="md" style={{ overflow: 'hidden' }}>
-        <Box style={{ height }}>
+        <Box h={{ base: Math.min(height, 240), sm: height }}>
           <MapContainer
             center={center}
             zoom={value ? 13 : 6}

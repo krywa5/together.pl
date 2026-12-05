@@ -104,9 +104,9 @@ export const MyMeetingsPage: React.FC = () => {
   });
 
   return (
-    <Container size="lg" py="sm">
-      <Stack gap="lg">
-        <Group justify="space-between" align="flex-end">
+    <Container size="lg" py={{ base: 'xs', sm: 'sm' }} px={{ base: 0, sm: 'md' }}>
+      <Stack gap="md">
+        <Group justify="space-between" align="flex-end" wrap="wrap" gap="sm">
           <div>
             <Title order={2}>Moje spotkania</Title>
             <Text size="sm" c="dimmed">
@@ -117,19 +117,21 @@ export const MyMeetingsPage: React.FC = () => {
             component={Link}
             to="/meetings/new"
             color="teal"
+            visibleFrom="sm"
             leftSection={<IconMapPinPlus size={16} />}
           >
             Dodaj spotkanie
           </Button>
         </Group>
 
-        <Group justify="space-between" align="center" wrap="wrap">
+        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
           <Tabs
             value={timeTab}
             onChange={(val) => setTimeTab((val as TimeTab) || 'all')}
             color="teal"
+            w={{ base: '100%', md: 'auto' }}
           >
-            <Tabs.List>
+            <Tabs.List style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
               <Tabs.Tab value="all" leftSection={<IconCalendarCheck size={15} />}>
                 Wszystkie{' '}
                 <Badge size="xs" ml={4} variant="light" color="teal">
@@ -154,6 +156,7 @@ export const MyMeetingsPage: React.FC = () => {
           <SegmentedControl
             size="xs"
             color="teal"
+            w={{ base: '100%', sm: 'auto' }}
             value={roleFilter}
             onChange={(v) => setRoleFilter(v as RoleFilter)}
             data={[

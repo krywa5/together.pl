@@ -37,6 +37,7 @@ import {
   notifyCreatorOnJoin,
   notifyCreatorOnLeave,
   notifyNearbyUsers,
+  notifyOnNewChatMessage,
   notifyOnNewComment,
   notifyParticipantsOnCancel,
   notifyParticipantsOnUpdate,
@@ -938,6 +939,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       const notificationTask = notifyNearbyUsers({
         db,
         emailService: c.get('emailService'),
+        pushService: c.get('pushService'),
         meeting: newMeeting,
         creatorName: user.displayName,
         appUrl,
@@ -1118,6 +1120,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       const notifyTask = notifyCreatorOnJoin({
         db,
         emailService: c.get('emailService'),
+        pushService: c.get('pushService'),
         meeting,
         participantName: user.displayName,
         acceptedCount,
@@ -1214,6 +1217,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       await notifyCreatorOnLeave({
         db,
         emailService: c.get('emailService'),
+        pushService: c.get('pushService'),
         meeting,
         participantName: user.displayName,
         acceptedCount,
@@ -1223,6 +1227,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         await notifyWaitlistSpotOpen({
           db,
           emailService: c.get('emailService'),
+          pushService: c.get('pushService'),
           meeting,
           appUrl,
         });
@@ -1280,6 +1285,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
     const cancelNotifyTask = notifyParticipantsOnCancel({
       db,
       emailService: c.get('emailService'),
+      pushService: c.get('pushService'),
       meeting,
       creatorName: user.displayName,
       appUrl,
@@ -1416,6 +1422,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
           await notifyParticipantsOnUpdate({
             db,
             emailService: c.get('emailService'),
+            pushService: c.get('pushService'),
             meeting: updatedMeeting,
             creatorName: user.displayName,
             appUrl,
@@ -1425,6 +1432,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
           await notifyWaitlistSpotOpen({
             db,
             emailService: c.get('emailService'),
+            pushService: c.get('pushService'),
             meeting: updatedMeeting,
             appUrl,
           });
@@ -1491,6 +1499,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
     const commentNotifyTask = notifyOnNewComment({
       db,
       emailService: c.get('emailService'),
+      pushService: c.get('pushService'),
       meeting,
       authorId: user.id,
       authorName: user.displayName,
@@ -1742,6 +1751,25 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       createdAt: now,
     });
 
+    const chatPushTask = notifyOnNewChatMessage({
+      db,
+      pushService: c.get('pushService'),
+      meeting,
+      authorId: user.id,
+      authorName: user.displayName,
+      content: body.content,
+    });
+
+    if (options.awaitNotifications) {
+      await chatPushTask;
+    } else {
+      try {
+        c.executionCtx.waitUntil(chatPushTask);
+      } catch {
+        await chatPushTask;
+      }
+    }
+
     return c.json(
       {
         id: msgId,
@@ -1931,6 +1959,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       const notifyTask = notifyParticipantsOnCancel({
         db,
         emailService: c.get('emailService'),
+        pushService: c.get('pushService'),
         meeting,
         creatorName: `${user.displayName} (Administrator)`,
         appUrl,

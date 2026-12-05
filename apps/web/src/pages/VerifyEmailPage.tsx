@@ -18,8 +18,8 @@ export const VerifyEmailPage: React.FC = () => {
   }, [search.token, verifyEmail]);
 
   return (
-    <Container size="xs" py="xl">
-      <Card padding="xl" shadow="sm">
+    <Container size="xs" py={{ base: 'md', sm: 'xl' }} px={{ base: 0, sm: 'md' }}>
+      <Card p={{ base: 'md', sm: 'xl' }} shadow="sm">
         <Stack gap="md">
           <Title order={2}>Weryfikacja adresu e-mail</Title>
 

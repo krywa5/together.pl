@@ -26,15 +26,23 @@ import {
   buildWaitlistSpotOpenEmail,
   type EmailService,
 } from './email.js';
+import type { PushService } from './webPush.js';
+
+function truncateText(text: string, maxLen = 110): string {
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  if (normalized.length <= maxLen) return normalized;
+  return `${normalized.slice(0, maxLen - 1)}…`;
+}
 
 export async function notifyNearbyUsers(params: {
   db: AppDb;
   emailService: EmailService;
+  pushService?: PushService;
   meeting: MeetingRow;
   creatorName: string;
   appUrl: string;
 }): Promise<number> {
-  const { db, emailService, meeting, creatorName, appUrl } = params;
+  const { db, emailService, pushService, meeting, creatorName, appUrl } = params;
   const maxBox = getBoundingBox(
     { lat: meeting.lat, lng: meeting.lng },
     MAX_NOTIFICATION_RADIUS_KM,
@@ -59,6 +67,7 @@ export async function notifyNearbyUsers(params: {
 
   const blockedIds = await getBlockedUserIds(db, meeting.creatorId);
   let notifiedCount = 0;
+  const pushRecipientIds: string[] = [];
 
   for (const candidate of candidates) {
     if (blockedIds.has(candidate.id)) continue;
@@ -95,7 +104,20 @@ export async function notifyNearbyUsers(params: {
     });
 
     await emailService.send(email);
+    pushRecipientIds.push(candidate.id);
     notifiedCount += 1;
+  }
+
+  if (pushService?.enabled && pushRecipientIds.length > 0) {
+    await pushService.sendToUsers(pushRecipientIds, {
+      title:
+        meeting.mode === 'NOW'
+          ? `Spontaniczne spotkanie w okolicy: ${meeting.title}`
+          : `Nowe spotkanie w okolicy: ${meeting.title}`,
+      body: `${creatorName} zaprasza · ${meeting.locationName}`,
+      url: `/meetings/${meeting.id}`,
+      tag: `nearby-${meeting.id}`,
+    });
   }
 
   return notifiedCount;
@@ -104,12 +126,13 @@ export async function notifyNearbyUsers(params: {
 export async function notifyCreatorOnJoin(params: {
   db: AppDb;
   emailService: EmailService;
+  pushService?: PushService;
   meeting: MeetingRow;
   participantName: string;
   acceptedCount: number;
   appUrl: string;
 }): Promise<void> {
-  const { db, emailService, meeting, participantName, acceptedCount, appUrl } = params;
+  const { db, emailService, pushService, meeting, participantName, acceptedCount, appUrl } = params;
   const creator = await db
     .select()
     .from(users)
@@ -131,17 +154,27 @@ export async function notifyCreatorOnJoin(params: {
   });
 
   await emailService.send(email);
+
+  if (pushService?.enabled) {
+    await pushService.sendToUsers([creator.id], {
+      title: `${participantName} dołączył(a) do spotkania`,
+      body: `${meeting.title} · zapisanych: ${acceptedCount}`,
+      url: `/meetings/${meeting.id}`,
+      tag: `join-${meeting.id}`,
+    });
+  }
 }
 
 export async function notifyCreatorOnLeave(params: {
   db: AppDb;
   emailService: EmailService;
+  pushService?: PushService;
   meeting: MeetingRow;
   participantName: string;
   acceptedCount: number;
   appUrl: string;
 }): Promise<void> {
-  const { db, emailService, meeting, participantName, acceptedCount, appUrl } = params;
+  const { db, emailService, pushService, meeting, participantName, acceptedCount, appUrl } = params;
   const creator = await db
     .select()
     .from(users)
@@ -163,18 +196,29 @@ export async function notifyCreatorOnLeave(params: {
   });
 
   await emailService.send(email);
+
+  if (pushService?.enabled) {
+    await pushService.sendToUsers([creator.id], {
+      title: `${participantName} wypisał(a) się ze spotkania`,
+      body: `${meeting.title} · pozostało uczestników: ${acceptedCount}`,
+      url: `/meetings/${meeting.id}`,
+      tag: `leave-${meeting.id}`,
+    });
+  }
 }
 
 export async function notifyParticipantsOnUpdate(params: {
   db: AppDb;
   emailService: EmailService;
+  pushService?: PushService;
   meeting: MeetingRow;
   creatorName: string;
   appUrl: string;
 }): Promise<number> {
-  const { db, emailService, meeting, creatorName, appUrl } = params;
+  const { db, emailService, pushService, meeting, creatorName, appUrl } = params;
   const acceptedParticipants = await db
     .select({
+      id: users.id,
       email: users.email,
       displayName: users.displayName,
     })
@@ -205,19 +249,33 @@ export async function notifyParticipantsOnUpdate(params: {
     await emailService.send(email);
   }
 
+  if (pushService?.enabled && acceptedParticipants.length > 0) {
+    await pushService.sendToUsers(
+      acceptedParticipants.map((p) => p.id),
+      {
+        title: `Zmiana w spotkaniu: ${meeting.title}`,
+        body: `${creatorName} zaktualizował(a) szczegóły · ${meeting.locationName}`,
+        url: `/meetings/${meeting.id}`,
+        tag: `update-${meeting.id}`,
+      },
+    );
+  }
+
   return acceptedParticipants.length;
 }
 
 export async function notifyParticipantsOnCancel(params: {
   db: AppDb;
   emailService: EmailService;
+  pushService?: PushService;
   meeting: MeetingRow;
   creatorName: string;
   appUrl: string;
 }): Promise<number> {
-  const { db, emailService, meeting, creatorName, appUrl } = params;
+  const { db, emailService, pushService, meeting, creatorName, appUrl } = params;
   const acceptedParticipants = await db
     .select({
+      id: users.id,
       email: users.email,
       displayName: users.displayName,
     })
@@ -246,19 +304,33 @@ export async function notifyParticipantsOnCancel(params: {
     );
   }
 
+  if (pushService?.enabled && acceptedParticipants.length > 0) {
+    await pushService.sendToUsers(
+      acceptedParticipants.map((p) => p.id),
+      {
+        title: `Odwołano spotkanie: ${meeting.title}`,
+        body: `${creatorName} anulował(a) spotkanie w ${meeting.locationName}.`,
+        url: '/',
+        tag: `cancel-${meeting.id}`,
+        urgency: 'high',
+      },
+    );
+  }
+
   return acceptedParticipants.length;
 }
 
 export async function notifyOnNewComment(params: {
   db: AppDb;
   emailService: EmailService;
+  pushService?: PushService;
   meeting: MeetingRow;
   authorId: string;
   authorName: string;
   content: string;
   appUrl: string;
 }): Promise<number> {
-  const { db, emailService, meeting, authorId, authorName, content, appUrl } = params;
+  const { db, emailService, pushService, meeting, authorId, authorName, content, appUrl } = params;
 
   const creator = await db
     .select({
@@ -315,7 +387,62 @@ export async function notifyOnNewComment(params: {
     );
   }
 
+  if (pushService?.enabled && recipients.size > 0) {
+    await pushService.sendToUsers(Array.from(recipients.keys()), {
+      title: `Nowy komentarz: ${meeting.title}`,
+      body: `${authorName}: ${truncateText(content)}`,
+      url: `/meetings/${meeting.id}`,
+      tag: `comment-${meeting.id}`,
+    });
+  }
+
   return recipients.size;
+}
+
+export async function notifyOnNewChatMessage(params: {
+  db: AppDb;
+  pushService?: PushService;
+  meeting: MeetingRow;
+  authorId: string;
+  authorName: string;
+  content: string;
+}): Promise<number> {
+  const { db, pushService, meeting, authorId, authorName, content } = params;
+  if (!pushService?.enabled) return 0;
+
+  const participants = await db
+    .select({ id: meetingResponses.userId })
+    .from(meetingResponses)
+    .where(
+      and(
+        eq(meetingResponses.meetingId, meeting.id),
+        eq(meetingResponses.decision, 'ACCEPTED'),
+      ),
+    )
+    .all();
+
+  const blockedIds = await getBlockedUserIds(db, authorId);
+  const recipientIds = new Set<string>();
+  if (meeting.creatorId !== authorId && !blockedIds.has(meeting.creatorId)) {
+    recipientIds.add(meeting.creatorId);
+  }
+  for (const p of participants) {
+    if (p.id !== authorId && !blockedIds.has(p.id)) {
+      recipientIds.add(p.id);
+    }
+  }
+
+  if (recipientIds.size === 0) return 0;
+
+  await pushService.sendToUsers(Array.from(recipientIds), {
+    title: `Czat · ${meeting.title}`,
+    body: `${authorName}: ${truncateText(content)}`,
+    url: `/meetings/${meeting.id}`,
+    tag: `chat-${meeting.id}`,
+    urgency: 'high',
+  });
+
+  return recipientIds.size;
 }
 
 const REMINDER_WINDOW_MINUTES = 65;
@@ -323,10 +450,11 @@ const REMINDER_WINDOW_MINUTES = 65;
 export async function sendUpcomingMeetingReminders(params: {
   db: AppDb;
   emailService: EmailService;
+  pushService?: PushService;
   appUrl: string;
   now?: Date;
 }): Promise<{ meetingsReminded: number; emailsSent: number }> {
-  const { db, emailService, appUrl, now = new Date() } = params;
+  const { db, emailService, pushService, appUrl, now = new Date() } = params;
   const nowIso = now.toISOString();
   const windowEndIso = new Date(
     now.getTime() + REMINDER_WINDOW_MINUTES * 60_000,
@@ -396,6 +524,16 @@ export async function sendUpcomingMeetingReminders(params: {
       emailsSent += 1;
     }
 
+    if (pushService?.enabled && recipients.size > 0) {
+      await pushService.sendToUsers(Array.from(recipients.keys()), {
+        title: `Już za chwilę: ${meeting.title}`,
+        body: `Spotkanie zaczyna się wkrótce · ${meeting.locationName}`,
+        url: `/meetings/${meeting.id}`,
+        tag: `reminder-${meeting.id}`,
+        urgency: 'high',
+      });
+    }
+
     await db
       .update(meetings)
       .set({ reminderSentAt: nowIso })
@@ -409,10 +547,11 @@ export async function sendUpcomingMeetingReminders(params: {
 export async function notifyWaitlistSpotOpen(params: {
   db: AppDb;
   emailService: EmailService;
+  pushService?: PushService;
   meeting: MeetingRow;
   appUrl: string;
 }): Promise<number> {
-  const { db, emailService, meeting, appUrl } = params;
+  const { db, emailService, pushService, meeting, appUrl } = params;
   const rows = await db
     .select({
       userId: users.id,
@@ -429,6 +568,7 @@ export async function notifyWaitlistSpotOpen(params: {
 
   const blockedIds = await getBlockedUserIds(db, meeting.creatorId);
   let sentCount = 0;
+  const pushRecipientIds: string[] = [];
 
   for (const person of rows) {
     if (blockedIds.has(person.userId)) continue;
@@ -442,7 +582,18 @@ export async function notifyWaitlistSpotOpen(params: {
         appUrl,
       }),
     );
+    pushRecipientIds.push(person.userId);
     sentCount += 1;
+  }
+
+  if (pushService?.enabled && pushRecipientIds.length > 0) {
+    await pushService.sendToUsers(pushRecipientIds, {
+      title: `Zwolniło się miejsce: ${meeting.title}`,
+      body: `Wejdź teraz, aby zapisać się na spotkanie w ${meeting.locationName}.`,
+      url: `/meetings/${meeting.id}`,
+      tag: `waitlist-${meeting.id}`,
+      urgency: 'high',
+    });
   }
 
   return sentCount;

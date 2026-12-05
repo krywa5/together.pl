@@ -9,6 +9,7 @@ import {
   NumberInput,
   SegmentedControl,
   Select,
+  SimpleGrid,
   Stack,
   Switch,
   Text,
@@ -362,7 +363,7 @@ export const CreateMeetingForm: React.FC<CreateMeetingFormProps> = ({
               );
             })}
           </Group>
-          <Group grow align="flex-start">
+          <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
             <Controller
               name="ageMin"
               control={control}
@@ -411,7 +412,7 @@ export const CreateMeetingForm: React.FC<CreateMeetingFormProps> = ({
                 />
               )}
             />
-          </Group>
+          </SimpleGrid>
         </Stack>
 
         <Stack gap="xs">

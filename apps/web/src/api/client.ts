@@ -17,6 +17,10 @@ import type {
   MeetingMode,
   MeetingSummary,
   PublicUserProfile,
+  PushConfigResponse,
+  PushSubscriptionInput,
+  PushTestResponse,
+  PushUnsubscribeInput,
   RegisterInput,
   ResetPasswordInput,
   UpdateArrivalStatusInput,
@@ -362,6 +366,40 @@ export const apiClient = {
       `/api/v1/meetings/${encodeURIComponent(meetingId)}/waitlist`,
       { method: 'DELETE' },
     );
+  },
+
+  getPushConfig(): Promise<PushConfigResponse> {
+    return request<PushConfigResponse>('/api/v1/push/config');
+  },
+
+  subscribePush(
+    input: PushSubscriptionInput,
+  ): Promise<{ subscribed: boolean; subscriptionCount: number }> {
+    return request<{ subscribed: boolean; subscriptionCount: number }>(
+      '/api/v1/push/subscribe',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  unsubscribePush(
+    input: PushUnsubscribeInput,
+  ): Promise<{ unsubscribed: boolean; subscriptionCount: number }> {
+    return request<{ unsubscribed: boolean; subscriptionCount: number }>(
+      '/api/v1/push/unsubscribe',
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  sendTestPush(): Promise<PushTestResponse> {
+    return request<PushTestResponse>('/api/v1/push/test', {
+      method: 'POST',
+    });
   },
 
   listDevEmails(): Promise<{ emails: DevEmailLog[] }> {
