@@ -23,6 +23,7 @@ import {
   IconCalendarPlus,
   IconCheck,
   IconClock,
+  IconCopy,
   IconDownload,
   IconEdit,
   IconFlag,
@@ -247,6 +248,23 @@ export function MeetingDetailsPage() {
                   </Menu.Item>
                 </Menu.Dropdown>
               </Menu>
+            )}
+
+            {user && (
+              <Button
+                variant="light"
+                color="grape"
+                size="xs"
+                leftSection={<IconCopy size={15} />}
+                onClick={() =>
+                  void navigate({
+                    to: '/meetings/new',
+                    search: { from: meeting.id },
+                  })
+                }
+              >
+                Utwórz podobne
+              </Button>
             )}
 
             {user && !meeting.isCreator && (

@@ -42,6 +42,9 @@ const myMeetingsRoute = createRoute({
 const newMeetingRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/meetings/new',
+  validateSearch: (search: Record<string, unknown>) => ({
+    from: typeof search.from === 'string' && search.from.trim() ? search.from : undefined,
+  }),
   component: CreateMeetingPage,
 });
 

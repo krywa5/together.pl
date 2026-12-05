@@ -1,14 +1,26 @@
-import { Alert, Button, Card, Container, Group, Stack, Text, Title } from '@mantine/core';
-import { IconLock } from '@tabler/icons-react';
-import { Link, useNavigate } from '@tanstack/react-router';
+import {
+  Alert,
+  Button,
+  Card,
+  Container,
+  Group,
+  Loader,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core';
+import { IconCopy, IconLock } from '@tabler/icons-react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import type { CreateMeetingInput } from '@together/shared';
-import { useCreateMeeting, useCurrentUser } from '../api/hooks';
+import { useCreateMeeting, useCurrentUser, useMeetingDetails } from '../api/hooks';
 import { CreateMeetingForm } from '../features/meetings/CreateMeetingForm';
 
 export function CreateMeetingPage() {
   const navigate = useNavigate();
+  const { from } = useSearch({ from: '/meetings/new' });
   const { data: user, isLoading } = useCurrentUser();
+  const { data: template, isLoading: templateLoading } = useMeetingDetails(from ?? '');
   const createMeeting = useCreateMeeting();
 
   if (!isLoading && !user) {
@@ -33,6 +45,14 @@ export function CreateMeetingPage() {
     );
   }
 
+  if (from && templateLoading) {
+    return (
+      <Group justify="center" py="xl">
+        <Loader color="teal" />
+      </Group>
+    );
+  }
+
   const handleSubmit = async (values: CreateMeetingInput) => {
     const created = await createMeeting.mutateAsync(values);
     notifications.show({
@@ -43,18 +63,48 @@ export function CreateMeetingPage() {
     void navigate({ to: '/meetings/$meetingId', params: { meetingId: created.id } });
   };
 
+  const initialValues: Partial<CreateMeetingInput> | undefined = template
+    ? {
+        title: template.title,
+        description: template.description,
+        mode: template.mode,
+        category: template.category,
+        startsAt: null,
+        durationMinutes: template.durationMinutes,
+        lat: template.lat,
+        lng: template.lng,
+        locationName: template.locationName,
+        maxParticipants: template.maxParticipants,
+        ageMin: template.ageMin,
+        ageMax: template.ageMax,
+      }
+    : undefined;
+
   return (
     <Container size="md" py="sm">
       <Card padding="xl" shadow="sm">
         <Stack gap="lg">
           <div>
-            <Title order={2}>Utwórz nowe spotkanie</Title>
+            <Title order={2}>
+              {template ? 'Utwórz podobne spotkanie' : 'Utwórz nowe spotkanie'}
+            </Title>
             <Text size="sm" c="dimmed">
               Powiedz gdzie jesteś lub kiedy się wybierasz — powiadomimy chętnych w okolicy.
             </Text>
           </div>
 
+          {template && (
+            <Alert color="teal" variant="light" icon={<IconCopy size={16} />}>
+              Wypełniliśmy formularz na podstawie spotkania <strong>„{template.title}”</strong>.
+              {template.mode === 'SCHEDULED'
+                ? ' Wybierz nowy termin i wprowadź ewentualne poprawki.'
+                : ' Możesz od razu opublikować lub dostosować szczegóły.'}
+            </Alert>
+          )}
+
           <CreateMeetingForm
+            key={template ? `from-${template.id}` : 'new'}
+            initialValues={initialValues}
             defaultLocation={
               user && user.homeLat !== null && user.homeLng !== null
                 ? {
