@@ -75,6 +75,7 @@ export const userProfileSchema = z.object({
   interests: z.array(z.string()),
   age: z.number().int().nullable(),
   notificationsEnabled: z.boolean(),
+  commentNotificationsEnabled: z.boolean(),
   notificationRadiusKm: z.number().int().min(0).max(100),
   notificationCategories: z.array(meetingCategorySchema),
   homeLat: z.number().nullable(),

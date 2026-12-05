@@ -13,6 +13,7 @@ const emailLogSchema = z.object({
     'PARTICIPANT_JOINED',
     'PARTICIPANT_LEFT',
     'MEETING_UPDATED',
+    'NEW_COMMENT',
     'EMAIL_VERIFICATION',
     'PASSWORD_RESET',
   ]),

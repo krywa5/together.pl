@@ -12,6 +12,7 @@ import { parseNotificationCategories } from '../lib/jwt.js';
 import {
   buildMeetingUpdatedEmail,
   buildNearbyMeetingEmail,
+  buildNewCommentEmail,
   buildParticipantJoinedEmail,
   buildParticipantLeftEmail,
   type EmailService,
@@ -196,4 +197,73 @@ export async function notifyParticipantsOnUpdate(params: {
   }
 
   return acceptedParticipants.length;
+}
+
+export async function notifyOnNewComment(params: {
+  db: AppDb;
+  emailService: EmailService;
+  meeting: MeetingRow;
+  authorId: string;
+  authorName: string;
+  content: string;
+  appUrl: string;
+}): Promise<number> {
+  const { db, emailService, meeting, authorId, authorName, content, appUrl } = params;
+
+  const creator = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      displayName: users.displayName,
+      commentNotificationsEnabled: users.commentNotificationsEnabled,
+    })
+    .from(users)
+    .where(eq(users.id, meeting.creatorId))
+    .get();
+
+  const participants = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      displayName: users.displayName,
+      commentNotificationsEnabled: users.commentNotificationsEnabled,
+    })
+    .from(meetingResponses)
+    .innerJoin(users, eq(meetingResponses.userId, users.id))
+    .where(
+      and(
+        eq(meetingResponses.meetingId, meeting.id),
+        eq(meetingResponses.decision, 'ACCEPTED'),
+      ),
+    )
+    .all();
+
+  const blockedIds = await getBlockedUserIds(db, authorId);
+  const recipients = new Map<string, { email: string; displayName: string }>();
+
+  for (const candidate of [...(creator ? [creator] : []), ...participants]) {
+    if (candidate.id === authorId) continue;
+    if (blockedIds.has(candidate.id)) continue;
+    if (!candidate.commentNotificationsEnabled) continue;
+    recipients.set(candidate.id, {
+      email: candidate.email,
+      displayName: candidate.displayName,
+    });
+  }
+
+  for (const recipient of recipients.values()) {
+    await emailService.send(
+      buildNewCommentEmail({
+        recipientEmail: recipient.email,
+        recipientName: recipient.displayName,
+        authorName,
+        meetingId: meeting.id,
+        title: meeting.title,
+        content,
+        appUrl,
+      }),
+    );
+  }
+
+  return recipients.size;
 }

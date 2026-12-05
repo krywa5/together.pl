@@ -21,6 +21,9 @@ export const users = sqliteTable(
     notificationsEnabled: integer('notifications_enabled', { mode: 'boolean' })
       .notNull()
       .default(true),
+    commentNotificationsEnabled: integer('comment_notifications_enabled', { mode: 'boolean' })
+      .notNull()
+      .default(true),
     notificationRadiusKm: integer('notification_radius_km').notNull().default(10),
     notificationCategories: text('notification_categories').notNull().default('[]'),
     homeLat: real('home_lat'),
@@ -204,6 +207,7 @@ export const emailLogs = sqliteTable(
         'PARTICIPANT_JOINED',
         'PARTICIPANT_LEFT',
         'MEETING_UPDATED',
+        'NEW_COMMENT',
         'EMAIL_VERIFICATION',
         'PASSWORD_RESET',
       ],

@@ -13,6 +13,7 @@ describe('NotificationSettingsForm', () => {
       <NotificationSettingsForm
         initialValues={{
           notificationsEnabled: true,
+          commentNotificationsEnabled: true,
           notificationRadiusKm: 15,
           notificationCategories: [],
           homeLat: 52.2297,
@@ -24,7 +25,7 @@ describe('NotificationSettingsForm', () => {
       />,
     );
 
-    const toggle = screen.getByRole('switch');
+    const toggle = screen.getByRole('switch', { name: /nowych spotkaniach w okolicy/i });
     expect(toggle).toBeChecked();
 
     await user.click(toggle);

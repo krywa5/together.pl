@@ -79,6 +79,7 @@ export function createSettingsRouter() {
       .update(users)
       .set({
         notificationsEnabled: body.notificationsEnabled,
+        commentNotificationsEnabled: body.commentNotificationsEnabled ?? true,
         notificationRadiusKm: body.notificationRadiusKm,
         notificationCategories: JSON.stringify(body.notificationCategories ?? []),
         homeLat: body.homeLat,

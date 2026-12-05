@@ -32,6 +32,7 @@ import {
   notifyCreatorOnJoin,
   notifyCreatorOnLeave,
   notifyNearbyUsers,
+  notifyOnNewComment,
   notifyParticipantsOnUpdate,
 } from '../services/meetingNotifications.js';
 import type { AppBindings } from '../types.js';
@@ -1156,6 +1157,27 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       content: body.content,
       createdAt: now,
     });
+
+    const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
+    const commentNotifyTask = notifyOnNewComment({
+      db,
+      emailService: c.get('emailService'),
+      meeting,
+      authorId: user.id,
+      authorName: user.displayName,
+      content: body.content,
+      appUrl,
+    });
+
+    if (options.awaitNotifications) {
+      await commentNotifyTask;
+    } else {
+      try {
+        c.executionCtx.waitUntil(commentNotifyTask);
+      } catch {
+        await commentNotifyTask;
+      }
+    }
 
     let authorRole: CommentAuthorRole = 'NONE';
     if (meeting.creatorId === user.id) {

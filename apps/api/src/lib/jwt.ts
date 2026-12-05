@@ -53,6 +53,7 @@ export function toUserProfile(row: UserRow): UserProfile {
     interests: parseStringList(row.interests),
     age: row.age ?? null,
     notificationsEnabled: Boolean(row.notificationsEnabled),
+    commentNotificationsEnabled: Boolean(row.commentNotificationsEnabled),
     notificationRadiusKm: row.notificationRadiusKm,
     notificationCategories: parseNotificationCategories(row.notificationCategories),
     homeLat: row.homeLat ?? null,

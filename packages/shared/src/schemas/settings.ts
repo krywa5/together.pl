@@ -12,6 +12,7 @@ export const ZERO_RADIUS_IMMEDIATE_KM = 0.5;
 export const updateSettingsSchema = z
   .object({
     notificationsEnabled: z.boolean(),
+    commentNotificationsEnabled: z.boolean().default(true),
     notificationRadiusKm: z
       .number()
       .int('Promień musi być liczbą całkowitą')

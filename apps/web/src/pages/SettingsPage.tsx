@@ -57,6 +57,7 @@ export function SettingsPage() {
             key={user.id}
             initialValues={{
               notificationsEnabled: user.notificationsEnabled,
+              commentNotificationsEnabled: user.commentNotificationsEnabled,
               notificationRadiusKm: user.notificationRadiusKm,
               notificationCategories: user.notificationCategories,
               homeLat: user.homeLat,

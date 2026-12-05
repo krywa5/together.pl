@@ -86,6 +86,21 @@ export function NotificationSettingsForm({
         />
 
         <Controller
+          name="commentNotificationsEnabled"
+          control={control}
+          render={({ field }) => (
+            <Switch
+              size="md"
+              color="teal"
+              checked={field.value}
+              onChange={(e) => field.onChange(e.currentTarget.checked)}
+              label="Powiadomienia e-mail o nowych komentarzach pod moimi spotkaniami"
+              description="Wyślemy wiadomość, gdy ktoś skomentuje spotkanie, które organizujesz lub w którym bierzesz udział."
+            />
+          )}
+        />
+
+        <Controller
           name="notificationRadiusKm"
           control={control}
           render={({ field }) => (

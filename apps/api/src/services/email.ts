@@ -9,6 +9,7 @@ export type EmailKind =
   | 'PARTICIPANT_JOINED'
   | 'PARTICIPANT_LEFT'
   | 'MEETING_UPDATED'
+  | 'NEW_COMMENT'
   | 'EMAIL_VERIFICATION'
   | 'PASSWORD_RESET';
 
@@ -302,6 +303,60 @@ export function buildMeetingUpdatedEmail(params: {
     text,
     html,
     kind: 'MEETING_UPDATED',
+  };
+}
+
+export function buildNewCommentEmail(params: {
+  recipientEmail: string;
+  recipientName: string;
+  authorName: string;
+  meetingId: string;
+  title: string;
+  content: string;
+  appUrl: string;
+}): EmailMessage {
+  const meetingUrl = `${params.appUrl.replace(/\/$/, '')}/meetings/${params.meetingId}`;
+  const preview =
+    params.content.length > 240 ? `${params.content.slice(0, 240)}…` : params.content;
+  const subject = `[together.pl] Nowy komentarz pod spotkaniem „${params.title}”`;
+  const text = [
+    `Cześć ${params.recipientName}!`,
+    '',
+    `${params.authorName} dodał(a) nowy komentarz pod spotkaniem „${params.title}”:`,
+    '',
+    `„${preview}”`,
+    '',
+    `Zobacz dyskusję i odpowiedz:`,
+    meetingUrl,
+    '',
+    '— zespół together.pl',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; color: #1f2937;">
+      <h2 style="color: #0d9488; margin-bottom: 8px;">Nowy komentarz pod spotkaniem</h2>
+      <p>Cześć <strong>${escapeHtml(params.recipientName)}</strong>!</p>
+      <p>
+        <strong>${escapeHtml(params.authorName)}</strong> napisał(a) pod spotkaniem
+        <strong>„${escapeHtml(params.title)}”</strong>:
+      </p>
+      <blockquote style="background: #f0fdfa; border-left: 4px solid #0d9488; padding: 12px 16px; margin: 16px 0; border-radius: 6px;">
+        ${escapeHtml(preview)}
+      </blockquote>
+      <p style="margin: 24px 0;">
+        <a href="${escapeHtml(meetingUrl)}" style="background: #0d9488; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
+          Otwórz spotkanie i odpowiedz
+        </a>
+      </p>
+    </div>
+  `.trim();
+
+  return {
+    to: params.recipientEmail,
+    subject,
+    text,
+    html,
+    kind: 'NEW_COMMENT',
   };
 }
 

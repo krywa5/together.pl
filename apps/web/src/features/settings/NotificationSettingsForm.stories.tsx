@@ -8,6 +8,7 @@ const meta: Meta<typeof NotificationSettingsForm> = {
   args: {
     initialValues: {
       notificationsEnabled: true,
+      commentNotificationsEnabled: true,
       notificationRadiusKm: 12,
       notificationCategories: ['WALK', 'COFFEE'],
       homeLat: 52.2297,

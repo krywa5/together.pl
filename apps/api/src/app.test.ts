@@ -1219,4 +1219,63 @@ describe('together.pl API integration tests', () => {
     expect(hostProfile.endorsementsCount).toBe(1);
     expect(hostProfile.badges).toContain('Sprawdzony organizator');
   });
+
+  it('emails organizer and accepted participants on new comments respecting commentNotificationsEnabled', async () => {
+    const host = await registerUser('comm-host@together.pl', 'Anna');
+    const p1 = await registerUser('comm-p1@together.pl', 'Piotr');
+    const p2 = await registerUser('comm-p2@together.pl', 'Kasia');
+
+    // Kasia opts out of comment notifications
+    await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token: p2.token,
+      body: JSON.stringify({
+        notificationsEnabled: true,
+        commentNotificationsEnabled: false,
+        notificationRadiusKm: 10,
+        homeLat: 52.23,
+        homeLng: 21.01,
+        homeLocationLabel: 'Warszawa',
+      }),
+    });
+
+    const mRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({
+        title: 'Kawa na Powiślu',
+        mode: 'NOW',
+        category: 'COFFEE',
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Powiśle',
+      }),
+    });
+    const meeting = (await mRes.json()) as { id: string };
+
+    await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: p1.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: p2.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+
+    emailService.sent.length = 0;
+
+    // Piotr posts a comment -> Anna gets NEW_COMMENT, Piotr (author) & Kasia (opted out) do not
+    const cRes = await apiRequest(`/api/v1/meetings/${meeting.id}/comments`, {
+      method: 'POST',
+      token: p1.token,
+      body: JSON.stringify({ content: 'Będę za 5 minut!' }),
+    });
+    expect(cRes.status).toBe(201);
+
+    const commentEmails = emailService.sent.filter((e) => e.kind === 'NEW_COMMENT');
+    expect(commentEmails.map((e) => e.to)).toEqual(['comm-host@together.pl']);
+    expect(commentEmails[0]?.text).toContain('Będę za 5 minut!');
+  });
 });
