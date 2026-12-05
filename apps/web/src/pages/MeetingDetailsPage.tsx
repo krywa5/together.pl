@@ -38,8 +38,10 @@ import {
   IconMessageCircle,
   IconMessages,
   IconShare,
+  IconShieldCheck,
   IconThumbUp,
   IconTrash,
+  IconTrashX,
   IconUsers,
   IconX,
 } from '@tabler/icons-react';
@@ -57,6 +59,7 @@ import {
   useCreateMeetingComment,
   useCurrentUser,
   useEndorseParticipant,
+  useHardDeleteMeeting,
   useJoinWaitlist,
   useLeaveMeeting,
   useLeaveWaitlist,
@@ -66,6 +69,7 @@ import {
   useSendMeetingChat,
   useUpdateArrivalStatus,
 } from '../api/hooks';
+import { AdminBadgeIcon } from '../components/AdminBadgeIcon';
 import { MeetingsMap } from '../components/MeetingsMap';
 import { ReportModal } from '../components/ReportModal';
 import { UserAvatar } from '../components/UserAvatar';
@@ -74,6 +78,7 @@ import { MeetingCommentsSection } from '../features/meetings/MeetingCommentsSect
 import { buildGoogleCalendarUrl, downloadIcsFile } from '../lib/calendar';
 import {
   showConfirmCancelMeetingToast,
+  showConfirmHardDeleteMeetingToast,
   showConfirmLeaveMeetingToast,
 } from '../lib/confirmLeaveToast';
 
@@ -85,6 +90,7 @@ export function MeetingDetailsPage() {
   const respond = useRespondToMeeting();
   const leave = useLeaveMeeting();
   const cancel = useCancelMeeting();
+  const hardDelete = useHardDeleteMeeting();
   const createComment = useCreateMeetingComment();
   const endorse = useEndorseParticipant();
   const canAccessChat = Boolean(
@@ -171,6 +177,34 @@ export function MeetingDetailsPage() {
             title: 'Błąd',
             message:
               err instanceof Error ? err.message : 'Nie udało się anulować spotkania.',
+            color: 'red',
+          });
+        }
+      },
+    });
+  };
+
+  const isAdmin = user?.role === 'ADMIN';
+
+  const handleHardDelete = () => {
+    showConfirmHardDeleteMeetingToast({
+      meetingId: meeting.id,
+      meetingTitle: meeting.title,
+      acceptedCount: meeting.acceptedCount,
+      onConfirm: async () => {
+        try {
+          await hardDelete.mutateAsync(meeting.id);
+          notifications.show({
+            title: 'Spotkanie trwale usunięte',
+            message: 'Spotkanie zostało całkowicie skasowane z bazy danych.',
+            color: 'red',
+          });
+          void navigate({ to: '/' });
+        } catch (err) {
+          notifications.show({
+            title: 'Błąd',
+            message:
+              err instanceof Error ? err.message : 'Nie udało się usunąć spotkania.',
             color: 'red',
           });
         }
@@ -430,6 +464,7 @@ export function MeetingDetailsPage() {
                     {meeting.creatorName}
                   </Anchor>
                 </Text>
+                {meeting.creatorIsAdmin && <AdminBadgeIcon size={15} />}
               </Group>
             </div>
 
@@ -481,6 +516,7 @@ export function MeetingDetailsPage() {
                               color="teal"
                             />
                           }
+                          rightSection={p.isAdmin ? <AdminBadgeIcon size={14} /> : undefined}
                         >
                           {p.displayName}
                         </Badge>
@@ -573,9 +609,9 @@ export function MeetingDetailsPage() {
                 );
               })()}
 
-            <Group justify="space-between">
+            <Group justify="space-between" wrap="wrap" gap="sm">
               {meeting.isCreator ? (
-                <Group>
+                <Group wrap="wrap">
                   <Button
                     color="teal"
                     variant="light"
@@ -600,9 +636,20 @@ export function MeetingDetailsPage() {
                   >
                     Anuluj spotkanie
                   </Button>
+                  {isAdmin && (
+                    <Button
+                      color="red"
+                      variant="filled"
+                      leftSection={<IconTrashX size={16} />}
+                      loading={hardDelete.isPending}
+                      onClick={handleHardDelete}
+                    >
+                      Usuń trwale
+                    </Button>
+                  )}
                 </Group>
               ) : (
-                <Group>
+                <Group wrap="wrap">
                   {meeting.myDecision === 'ACCEPTED' ? (
                     <>
                       <Badge
@@ -711,6 +758,50 @@ export function MeetingDetailsPage() {
                       )}
                     </>
                   )}
+                </Group>
+              )}
+
+              {isAdmin && !meeting.isCreator && (
+                <Group gap="xs" wrap="wrap">
+                  <Badge color="red" variant="light" leftSection={<IconShieldCheck size={12} />}>
+                    Admin
+                  </Badge>
+                  <Button
+                    size="xs"
+                    color="teal"
+                    variant="light"
+                    leftSection={<IconEdit size={14} />}
+                    disabled={meeting.status === 'CANCELLED'}
+                    onClick={() =>
+                      void navigate({
+                        to: '/meetings/$meetingId/edit',
+                        params: { meetingId: meeting.id },
+                      })
+                    }
+                  >
+                    Edytuj
+                  </Button>
+                  <Button
+                    size="xs"
+                    color="red"
+                    variant="light"
+                    leftSection={<IconTrash size={14} />}
+                    loading={cancel.isPending}
+                    disabled={meeting.status === 'CANCELLED'}
+                    onClick={handleCancel}
+                  >
+                    Anuluj
+                  </Button>
+                  <Button
+                    size="xs"
+                    color="red"
+                    variant="filled"
+                    leftSection={<IconTrashX size={14} />}
+                    loading={hardDelete.isPending}
+                    onClick={handleHardDelete}
+                  >
+                    Usuń trwale
+                  </Button>
                 </Group>
               )}
             </Group>

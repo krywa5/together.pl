@@ -32,7 +32,7 @@ import {
 } from '../db/schema.js';
 import { buildAvatarUrl } from '../lib/avatar.js';
 import { getBlockedUserIds } from '../lib/blocks.js';
-import { requireAuthMiddleware } from '../lib/jwt.js';
+import { isAdminRow, requireAdminMiddleware, requireAuthMiddleware } from '../lib/jwt.js';
 import {
   notifyCreatorOnJoin,
   notifyCreatorOnLeave,
@@ -504,6 +504,35 @@ const leaveWaitlistRoute = createRoute({
   },
 });
 
+const hardDeleteMeetingRoute = createRoute({
+  method: 'delete',
+  path: '/{id}/permanent',
+  tags: ['Meetings', 'Admin'],
+  summary: 'Trwałe usunięcie spotkania z bazy danych (wyłącznie dla administratora)',
+  middleware: [requireAdminMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: 'Spotkanie trwale usunięte',
+      content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    403: {
+      description: 'Brak uprawnień administratora',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
 export interface MeetingsRouterOptions {
   awaitNotifications?: boolean;
 }
@@ -520,6 +549,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       .select({
         meeting: meetings,
         creatorName: users.displayName,
+        creatorEmail: users.email,
+        creatorRole: users.role,
       })
       .from(meetings)
       .innerJoin(users, eq(meetings.creatorId, users.id))
@@ -537,6 +568,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         arrivalUpdatedAt: meetingResponses.arrivalUpdatedAt,
         createdAt: meetingResponses.createdAt,
         displayName: users.displayName,
+        email: users.email,
+        role: users.role,
         avatarUpdatedAt: users.avatarUpdatedAt,
       })
       .from(meetingResponses)
@@ -549,6 +582,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       .map((r) => ({
         userId: r.userId,
         displayName: r.displayName,
+        isAdmin: isAdminRow(r.email, r.role),
         avatarUrl: buildAvatarUrl(r.userId, r.avatarUpdatedAt),
         joinedAt: r.createdAt,
         arrivalStatus: r.arrivalStatus ?? null,
@@ -562,6 +596,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       .select({
         comment: meetingComments,
         authorName: users.displayName,
+        authorEmail: users.email,
+        authorRoleDb: users.role,
         authorAvatarUpdatedAt: users.avatarUpdatedAt,
       })
       .from(meetingComments)
@@ -589,6 +625,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         meetingId: cRow.comment.meetingId,
         authorId: cRow.comment.authorId,
         authorName: cRow.authorName,
+        authorIsAdmin: isAdminRow(cRow.authorEmail, cRow.authorRoleDb),
         authorAvatarUrl: buildAvatarUrl(cRow.comment.authorId, cRow.authorAvatarUpdatedAt),
         authorRole,
         content: cRow.comment.content,
@@ -631,6 +668,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       id: row.meeting.id,
       creatorId: row.meeting.creatorId,
       creatorName: row.creatorName,
+      creatorIsAdmin: isAdminRow(row.creatorEmail, row.creatorRole),
       title: row.meeting.title,
       description: row.meeting.description,
       mode: row.meeting.mode,
@@ -678,6 +716,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       .select({
         meeting: meetings,
         creatorName: users.displayName,
+        creatorEmail: users.email,
+        creatorRole: users.role,
       })
       .from(meetings)
       .innerJoin(users, eq(meetings.creatorId, users.id))
@@ -765,6 +805,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         id: row.meeting.id,
         creatorId: row.meeting.creatorId,
         creatorName: row.creatorName,
+        creatorIsAdmin: isAdminRow(row.creatorEmail, row.creatorRole),
         title: row.meeting.title,
         description: row.meeting.description,
         mode: row.meeting.mode,
@@ -1174,9 +1215,9 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       );
     }
 
-    if (meeting.creatorId !== user.id) {
+    if (meeting.creatorId !== user.id && user.role !== 'ADMIN') {
       return c.json(
-        { error: 'FORBIDDEN', message: 'Tylko twórca może anulować spotkanie.' },
+        { error: 'FORBIDDEN', message: 'Tylko twórca lub administrator może anulować spotkanie.' },
         403,
       );
     }
@@ -1230,9 +1271,9 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       );
     }
 
-    if (meeting.creatorId !== user.id) {
+    if (meeting.creatorId !== user.id && user.role !== 'ADMIN') {
       return c.json(
-        { error: 'FORBIDDEN', message: 'Tylko twórca może edytować spotkanie.' },
+        { error: 'FORBIDDEN', message: 'Tylko twórca lub administrator może edytować spotkanie.' },
         403,
       );
     }
@@ -1447,6 +1488,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         meetingId: id,
         authorId: user.id,
         authorName: user.displayName,
+        authorIsAdmin: user.role === 'ADMIN',
         authorAvatarUrl: user.avatarUrl,
         authorRole,
         content: body.content,
@@ -1594,6 +1636,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       .select({
         msg: meetingChatMessages,
         authorName: users.displayName,
+        authorEmail: users.email,
+        authorRoleDb: users.role,
         authorAvatarUpdatedAt: users.avatarUpdatedAt,
       })
       .from(meetingChatMessages)
@@ -1609,6 +1653,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         meetingId: r.msg.meetingId,
         authorId: r.msg.authorId,
         authorName: r.authorName,
+        authorIsAdmin: isAdminRow(r.authorEmail, r.authorRoleDb),
         authorAvatarUrl: buildAvatarUrl(r.msg.authorId, r.authorAvatarUpdatedAt),
         isCreator: r.msg.authorId === meeting.creatorId,
         content: r.msg.content,
@@ -1658,6 +1703,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         meetingId: id,
         authorId: user.id,
         authorName: user.displayName,
+        authorIsAdmin: user.role === 'ADMIN',
         authorAvatarUrl: user.avatarUrl,
         isCreator: user.id === meeting.creatorId,
         content: body.content,
@@ -1817,6 +1863,38 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
 
     const details = await buildMeetingDetails(db, id, user);
     return c.json(details!, 200);
+  });
+
+  router.openapi(hardDeleteMeetingRoute, async (c) => {
+    const user = c.get('user');
+    if (!user || user.role !== 'ADMIN') {
+      return c.json(
+        { error: 'FORBIDDEN', message: 'Tylko administrator może trwale usunąć spotkanie.' },
+        403,
+      );
+    }
+
+    const { id } = c.req.valid('param');
+    const db = c.get('db');
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+    if (!meeting) {
+      return c.json({ error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' }, 404);
+    }
+
+    if (meeting.status !== 'CANCELLED') {
+      const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
+      const notifyTask = notifyParticipantsOnCancel({
+        db,
+        emailService: c.get('emailService'),
+        meeting,
+        creatorName: `${user.displayName} (Administrator)`,
+        appUrl,
+      });
+      await notifyTask;
+    }
+
+    await db.delete(meetings).where(eq(meetings.id, id));
+    return c.json({ ok: true }, 200);
   });
 
   return router;

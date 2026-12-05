@@ -9,6 +9,7 @@ const sampleMeeting: MeetingSummary = {
   id: 'm-123',
   creatorId: 'u-1',
   creatorName: 'Adam',
+  creatorIsAdmin: false,
   title: 'Spacer po parku',
   description: 'Szukam towarzystwa na kawę i spacer.',
   mode: 'NOW',
@@ -144,5 +145,19 @@ describe('MeetingCard', () => {
 
     await user.click(screen.getByRole('button', { name: /zmień zdanie i dołącz/i }));
     expect(onAccept).toHaveBeenCalledWith('m-123');
+  });
+
+  it('renders Admin icon badge and Edit button for admin viewing someone else meeting', () => {
+    renderWithMantine(
+      <MeetingCard
+        meeting={{ ...sampleMeeting, creatorIsAdmin: true }}
+        isAuthenticated={true}
+        isAdmin={true}
+        onEdit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('img', { name: 'Admin' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /edytuj/i })).toBeInTheDocument();
   });
 });

@@ -34,6 +34,7 @@ import {
   usePublicProfile,
   useUnblockUser,
 } from '../api/hooks';
+import { AdminBadgeIcon } from '../components/AdminBadgeIcon';
 import { ReportModal } from '../components/ReportModal';
 import { UserAvatar } from '../components/UserAvatar';
 
@@ -149,6 +150,7 @@ export function PublicProfilePage() {
               <Stack gap={4} style={{ flex: 1 }}>
                 <Group gap="xs" align="center">
                   <Title order={2}>{profile.displayName}</Title>
+                  {profile.role === 'ADMIN' && <AdminBadgeIcon size={20} />}
                   {profile.age !== null && (
                     <Badge color="gray" variant="light" size="lg">
                       {profile.age} lat

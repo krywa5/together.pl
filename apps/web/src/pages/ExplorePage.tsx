@@ -273,6 +273,7 @@ export function ExplorePage() {
                       key={meeting.id}
                       meeting={meeting}
                       isAuthenticated={Boolean(user)}
+                      isAdmin={user?.role === 'ADMIN'}
                       isResponding={respondMutation.isPending || leaveMutation.isPending}
                       onSelect={(m) =>
                         void navigate({

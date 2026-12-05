@@ -18,10 +18,12 @@ import {
   MEETING_CATEGORY_META,
   type MeetingSummary,
 } from '@together/shared';
+import { AdminBadgeIcon } from './AdminBadgeIcon';
 
 export interface MeetingCardProps {
   meeting: MeetingSummary;
   isAuthenticated: boolean;
+  isAdmin?: boolean;
   onSelect?: (meeting: MeetingSummary) => void;
   onEdit?: (meetingId: string) => void;
   onAccept?: (meetingId: string) => void;
@@ -48,6 +50,7 @@ function formatDatePl(iso: string): string {
 export function MeetingCard({
   meeting,
   isAuthenticated,
+  isAdmin = false,
   onSelect,
   onEdit,
   onAccept,
@@ -174,6 +177,7 @@ export function MeetingCard({
             <Text size="xs" c="dimmed" lineClamp={1}>
               {meeting.locationName} · organizuje <strong>{meeting.creatorName}</strong>
             </Text>
+            {meeting.creatorIsAdmin && <AdminBadgeIcon size={14} />}
           </Group>
         </div>
 
@@ -183,7 +187,10 @@ export function MeetingCard({
           </Text>
         )}
 
-        {meeting.isCreator && onEdit && !isArchived && meeting.status !== 'CANCELLED' && (
+        {(meeting.isCreator || isAdmin) &&
+          onEdit &&
+          !isArchived &&
+          meeting.status !== 'CANCELLED' && (
           <Group
             justify="flex-end"
             gap="xs"

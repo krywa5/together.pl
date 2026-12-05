@@ -1,4 +1,5 @@
 import type {
+  AdminReportItem,
   AuthResponse,
   BlockedUserSummary,
   ChangePasswordInput,
@@ -206,6 +207,16 @@ export const apiClient = {
     });
   },
 
+  listAdminReports(): Promise<{ reports: AdminReportItem[] }> {
+    return request<{ reports: AdminReportItem[] }>('/api/v1/safety/reports');
+  },
+
+  deleteAdminReport(id: string): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>(`/api/v1/safety/reports/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
   listBlockedUsers(): Promise<{ blocks: BlockedUserSummary[] }> {
     return request<{ blocks: BlockedUserSummary[] }>('/api/v1/safety/blocks');
   },
@@ -274,6 +285,12 @@ export const apiClient = {
 
   cancelMeeting(id: string): Promise<{ ok: boolean }> {
     return request<{ ok: boolean }>(`/api/v1/meetings/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  },
+
+  hardDeleteMeeting(id: string): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>(`/api/v1/meetings/${encodeURIComponent(id)}/permanent`, {
       method: 'DELETE',
     });
   },

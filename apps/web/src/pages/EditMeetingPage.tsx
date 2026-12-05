@@ -31,12 +31,12 @@ export function EditMeetingPage() {
     );
   }
 
-  if (!user || !meeting.isCreator) {
+  if (!user || (!meeting.isCreator && user.role !== 'ADMIN')) {
     return (
       <Container size="sm" py="xl">
         <Alert color="red" icon={<IconLock size={18} />} title="Brak uprawnień do edycji">
           <Stack gap="sm">
-            <Text size="sm">Tylko twórca spotkania może edytować jego szczegóły.</Text>
+            <Text size="sm">Tylko twórca spotkania lub administrator może edytować jego szczegóły.</Text>
             <Button
               variant="light"
               color="teal"

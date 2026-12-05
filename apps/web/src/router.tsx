@@ -20,6 +20,7 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { TermsOfServicePage } from './pages/TermsOfServicePage';
+import { AdminReportsPage } from './pages/AdminReportsPage';
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -129,6 +130,12 @@ const termsRoute = createRoute({
   component: TermsOfServicePage,
 });
 
+const adminReportsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin/reports',
+  component: AdminReportsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   myMeetingsRoute,
@@ -145,6 +152,7 @@ const routeTree = rootRoute.addChildren([
   verifyEmailRoute,
   privacyRoute,
   termsRoute,
+  adminReportsRoute,
 ]);
 
 export const router = createRouter({ routeTree });

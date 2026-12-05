@@ -22,6 +22,7 @@ export const queryKeys = {
   me: ['auth', 'me'] as const,
   googleOAuthStatus: ['auth', 'google', 'status'] as const,
   blocks: ['safety', 'blocks'] as const,
+  adminReports: ['safety', 'admin', 'reports'] as const,
   publicProfile: (userId: string) => ['users', 'profile', userId] as const,
   meetings: (params: ListMeetingsParams) => ['meetings', 'list', params] as const,
   meeting: (id: string) => ['meetings', 'detail', id] as const,
@@ -162,6 +163,24 @@ export function useCreateReport() {
   });
 }
 
+export function useAdminReports(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.adminReports,
+    queryFn: () => apiClient.listAdminReports(),
+    enabled,
+  });
+}
+
+export function useDeleteAdminReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.deleteAdminReport(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.adminReports });
+    },
+  });
+}
+
 export function useBlockedUsers(enabled = true) {
   return useQuery({
     queryKey: queryKeys.blocks,
@@ -256,6 +275,16 @@ export function useCancelMeeting() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiClient.cancelMeeting(id),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+export function useHardDeleteMeeting() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.hardDeleteMeeting(id),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },

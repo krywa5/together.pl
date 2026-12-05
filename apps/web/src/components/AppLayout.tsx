@@ -12,6 +12,7 @@ import {
 import {
   IconCalendarCheck,
   IconCompass,
+  IconFlag,
   IconLogout,
   IconMapPinPlus,
   IconSettings,
@@ -21,6 +22,7 @@ import {
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import { useCurrentUser, useLogout } from '../api/hooks';
+import { AdminBadgeIcon } from './AdminBadgeIcon';
 import { ColorSchemeToggle } from './ColorSchemeToggle';
 import { UserAvatar } from './UserAvatar';
 
@@ -108,6 +110,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         <Text size="sm" fw={600}>
                           {user.displayName}
                         </Text>
+                        {user.role === 'ADMIN' && <AdminBadgeIcon size={15} />}
                       </Group>
                     </UnstyledButton>
                   </Menu.Target>
@@ -125,6 +128,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     >
                       Ustawienia powiadomień
                     </Menu.Item>
+                    {user.role === 'ADMIN' && (
+                      <Menu.Item
+                        color="red"
+                        leftSection={<IconFlag size={15} />}
+                        onClick={() => void navigate({ to: '/admin/reports' })}
+                      >
+                        Panel zgłoszeń (Admin)
+                      </Menu.Item>
+                    )}
                     <Menu.Divider />
                     <Menu.Item
                       color="red"

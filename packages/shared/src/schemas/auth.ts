@@ -61,10 +61,14 @@ export const verifyEmailSchema = z.object({
   token: z.string().min(10, 'Nieprawidłowy token weryfikacyjny'),
 });
 
+export const userRoleSchema = z.enum(['USER', 'ADMIN']);
+export type UserRole = z.infer<typeof userRoleSchema>;
+
 export const userProfileSchema = z.object({
   id: z.string(),
   email: z.string().email(),
   emailVerified: z.boolean(),
+  role: userRoleSchema,
   firstName: z.string(),
   lastName: z.string(),
   nickname: z.string().nullable(),

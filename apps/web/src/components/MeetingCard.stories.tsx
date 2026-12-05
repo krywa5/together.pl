@@ -6,6 +6,7 @@ const baseMeeting: MeetingSummary = {
   id: 'm-1',
   creatorId: 'u-1',
   creatorName: 'Michał',
+  creatorIsAdmin: false,
   title: 'Spontaniczny spacer po Parku Łazienkowskim',
   description: 'Jestem już przy wejściu od ul. Belwederskiej, chętnie przejdę się i pogadam przy kawie!',
   mode: 'NOW',

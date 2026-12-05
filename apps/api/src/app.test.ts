@@ -1736,4 +1736,125 @@ describe('together.pl API integration tests', () => {
       ),
     ).toBeInstanceOf(DevEmailService);
   });
+
+  it('grants ADMIN role to k.wasilewski92@gmail.com, allows editing/cancelling/hard-deleting any meeting, and emails admin on reports', async () => {
+    const admin = await registerUser('k.wasilewski92@gmail.com', 'Krystian');
+    const user1 = await registerUser('regular1@together.pl', 'Anna');
+    const user2 = await registerUser('regular2@together.pl', 'Borys');
+
+    expect((admin.user as { role?: string }).role).toBe('ADMIN');
+    expect((user1.user as { role?: string }).role).toBe('USER');
+
+    // Regular user creates a meeting
+    const mRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: user1.token,
+      body: JSON.stringify({
+        title: 'Spotkanie Anny',
+        mode: 'NOW',
+        category: 'COFFEE',
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Centrum',
+      }),
+    });
+    const meeting = (await mRes.json()) as { id: string };
+
+    // Admin joins -> participant entry carries isAdmin: true
+    const joinRes = await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: admin.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    const joined = (await joinRes.json()) as {
+      participants: Array<{ userId: string; isAdmin: boolean }>;
+    };
+    expect(joined.participants[0]).toMatchObject({ userId: admin.user.id, isAdmin: true });
+
+    // Non-admin user2 cannot edit or hard-delete Anna's meeting -> 403
+    const forbiddenEdit = await apiRequest(`/api/v1/meetings/${meeting.id}`, {
+      method: 'PATCH',
+      token: user2.token,
+      body: JSON.stringify({
+        title: 'Próba przejęcia',
+        mode: 'NOW',
+        category: 'COFFEE',
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Centrum',
+      }),
+    });
+    expect(forbiddenEdit.status).toBe(403);
+
+    const forbiddenHardDelete = await apiRequest(`/api/v1/meetings/${meeting.id}/permanent`, {
+      method: 'DELETE',
+      token: user2.token,
+    });
+    expect(forbiddenHardDelete.status).toBe(403);
+
+    // Admin CAN edit Anna's meeting -> 200
+    const adminEdit = await apiRequest(`/api/v1/meetings/${meeting.id}`, {
+      method: 'PATCH',
+      token: admin.token,
+      body: JSON.stringify({
+        title: 'Spotkanie Anny (poprawione przez admina)',
+        mode: 'NOW',
+        category: 'COFFEE',
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Centrum',
+      }),
+    });
+    expect(adminEdit.status).toBe(200);
+    expect(((await adminEdit.json()) as { title: string }).title).toBe(
+      'Spotkanie Anny (poprawione przez admina)',
+    );
+
+    // User2 reports the meeting -> admin receives CONTENT_REPORTED email and can view/delete report
+    emailService.sent.length = 0;
+    const reportRes = await apiRequest('/api/v1/safety/reports', {
+      method: 'POST',
+      token: user2.token,
+      body: JSON.stringify({
+        targetType: 'MEETING',
+        targetId: meeting.id,
+        reason: 'SPAM',
+        details: 'Podejrzany wpis',
+      }),
+    });
+    expect(reportRes.status).toBe(201);
+    const createdReport = (await reportRes.json()) as { id: string };
+
+    const reportEmails = emailService.sent.filter((e) => e.kind === 'CONTENT_REPORTED');
+    expect(reportEmails.map((e) => e.to)).toEqual(['k.wasilewski92@gmail.com']);
+    expect(reportEmails[0]?.text).toContain('Spotkanie Anny (poprawione przez admina)');
+
+    // Regular user cannot list reports -> 403; Admin gets list -> 200
+    expect((await apiRequest('/api/v1/safety/reports', { token: user2.token })).status).toBe(403);
+    const adminReportsRes = await apiRequest('/api/v1/safety/reports', { token: admin.token });
+    expect(adminReportsRes.status).toBe(200);
+    const adminReports = (await adminReportsRes.json()) as {
+      reports: Array<{ id: string; targetSummary: string | null }>;
+    };
+    expect(adminReports.reports).toHaveLength(1);
+    expect(adminReports.reports[0]?.targetSummary).toBe('Spotkanie Anny (poprawione przez admina)');
+
+    // Admin resolves (deletes) report -> 200
+    expect(
+      (
+        await apiRequest(`/api/v1/safety/reports/${createdReport.id}`, {
+          method: 'DELETE',
+          token: admin.token,
+        })
+      ).status,
+    ).toBe(200);
+
+    // Admin permanently deletes Anna's meeting -> 200 and GET returns 404
+    const hardDelRes = await apiRequest(`/api/v1/meetings/${meeting.id}/permanent`, {
+      method: 'DELETE',
+      token: admin.token,
+    });
+    expect(hardDelRes.status).toBe(200);
+    expect((await apiRequest(`/api/v1/meetings/${meeting.id}`)).status).toBe(404);
+  });
 });

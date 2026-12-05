@@ -18,6 +18,7 @@ import {
   IconSend,
 } from '@tabler/icons-react';
 import type { MeetingChatMessage } from '@together/shared';
+import { AdminBadgeIcon } from '../../components/AdminBadgeIcon';
 import { UserAvatar } from '../../components/UserAvatar';
 
 export interface MeetingChatSectionProps {
@@ -128,6 +129,7 @@ export function MeetingChatSection({
                       >
                         {msg.authorName}
                       </Text>
+                      {msg.authorIsAdmin && <AdminBadgeIcon size={14} />}
                       {msg.isCreator && (
                         <Badge
                           color="grape"

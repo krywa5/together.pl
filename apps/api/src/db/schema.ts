@@ -8,6 +8,9 @@ export const users = sqliteTable(
     emailVerified: integer('email_verified', { mode: 'boolean' })
       .notNull()
       .default(false),
+    role: text('role', { enum: ['USER', 'ADMIN'] })
+      .notNull()
+      .default('USER'),
     googleId: text('google_id'),
     passwordHash: text('password_hash').notNull(),
     firstName: text('first_name').notNull().default(''),
@@ -253,6 +256,7 @@ export const emailLogs = sqliteTable(
         'NEW_COMMENT',
         'MEETING_REMINDER',
         'WAITLIST_SPOT_OPEN',
+        'CONTENT_REPORTED',
         'EMAIL_VERIFICATION',
         'PASSWORD_RESET',
       ],

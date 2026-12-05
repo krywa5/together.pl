@@ -34,5 +34,20 @@ export const blockedUserSummarySchema = z.object({
   blockedAt: z.string(),
 });
 
+export const adminReportItemSchema = z.object({
+  id: z.string(),
+  reporterId: z.string(),
+  reporterName: z.string(),
+  reporterEmail: z.string(),
+  targetType: reportTargetTypeSchema,
+  targetId: z.string(),
+  targetSummary: z.string().nullable(),
+  targetMeetingId: z.string().nullable(),
+  reason: reportReasonSchema,
+  details: z.string(),
+  createdAt: z.string(),
+});
+
 export type CreateReportInput = z.infer<typeof createReportSchema>;
 export type BlockedUserSummary = z.infer<typeof blockedUserSummarySchema>;
+export type AdminReportItem = z.infer<typeof adminReportItemSchema>;

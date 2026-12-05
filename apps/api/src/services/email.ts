@@ -12,6 +12,7 @@ export type EmailKind =
   | 'NEW_COMMENT'
   | 'MEETING_REMINDER'
   | 'WAITLIST_SPOT_OPEN'
+  | 'CONTENT_REPORTED'
   | 'EMAIL_VERIFICATION'
   | 'PASSWORD_RESET';
 
@@ -512,6 +513,67 @@ export function buildWaitlistSpotOpenEmail(params: {
     text,
     html,
     kind: 'WAITLIST_SPOT_OPEN',
+  };
+}
+
+export function buildContentReportedEmail(params: {
+  adminEmail: string;
+  reporterName: string;
+  reporterEmail: string;
+  targetType: 'MEETING' | 'COMMENT' | 'USER';
+  targetId: string;
+  targetSummary: string | null;
+  reason: string;
+  details: string;
+  appUrl: string;
+}): EmailMessage {
+  const reportsUrl = `${params.appUrl.replace(/\/$/, '')}/admin/reports`;
+  const typeLabels: Record<'MEETING' | 'COMMENT' | 'USER', string> = {
+    MEETING: 'Spotkanie',
+    COMMENT: 'Komentarz',
+    USER: 'Użytkownik',
+  };
+  const typeLabel = typeLabels[params.targetType];
+  const subject = `[together.pl][ZGŁOSZENIE] ${typeLabel}: ${params.reason}`;
+  const text = [
+    'Nowe zgłoszenie w aplikacji together.pl:',
+    '',
+    `Typ: ${typeLabel} (ID: ${params.targetId})`,
+    params.targetSummary ? `Dotyczy: ${params.targetSummary}` : '',
+    `Powód: ${params.reason}`,
+    params.details ? `Opis: ${params.details}` : 'Opis: (brak)',
+    `Zgłaszający: ${params.reporterName} (${params.reporterEmail})`,
+    '',
+    `Otwórz panel zgłoszeń administratora:`,
+    reportsUrl,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; color: #1f2937;">
+      <h2 style="color: #dc2626; margin-bottom: 8px;">Nowe zgłoszenie naruszenia</h2>
+      <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 16px; margin: 16px 0;">
+        <p style="margin: 4px 0;"><strong>Typ:</strong> ${escapeHtml(typeLabel)} (<code>${escapeHtml(params.targetId)}</code>)</p>
+        ${params.targetSummary ? `<p style="margin: 4px 0;"><strong>Dotyczy:</strong> ${escapeHtml(params.targetSummary)}</p>` : ''}
+        <p style="margin: 4px 0;"><strong>Powód:</strong> ${escapeHtml(params.reason)}</p>
+        <p style="margin: 4px 0;"><strong>Opis:</strong> ${escapeHtml(params.details || '(brak)')}</p>
+        <p style="margin: 4px 0;"><strong>Zgłaszający:</strong> ${escapeHtml(params.reporterName)} (${escapeHtml(params.reporterEmail)})</p>
+      </div>
+      <p style="margin: 24px 0;">
+        <a href="${escapeHtml(reportsUrl)}" style="background: #dc2626; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
+          Otwórz panel zgłoszeń
+        </a>
+      </p>
+    </div>
+  `.trim();
+
+  return {
+    to: params.adminEmail,
+    subject,
+    text,
+    html,
+    kind: 'CONTENT_REPORTED',
   };
 }
 

@@ -6,13 +6,29 @@ import {
   meetingCategorySchema,
   type MeetingCategory,
   type UserProfile,
+  type UserRole,
 } from '@together/shared';
 import { users, type UserRow } from '../db/schema.js';
 import type { AppBindings } from '../types.js';
 import { buildAvatarUrl } from './avatar.js';
 
 export const AUTH_COOKIE_NAME = 'together_session';
+export const ADMIN_EMAIL = 'k.wasilewski92@gmail.com';
 const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 14; // 14 days
+
+export function resolveUserRole(
+  email: string | null | undefined,
+  storedRole?: string | null,
+): UserRole {
+  if (email && email.trim().toLowerCase() === ADMIN_EMAIL) {
+    return 'ADMIN';
+  }
+  return storedRole === 'ADMIN' ? 'ADMIN' : 'USER';
+}
+
+export function isAdminRow(email: string | null | undefined, storedRole?: string | null): boolean {
+  return resolveUserRole(email, storedRole) === 'ADMIN';
+}
 
 export function parseNotificationCategories(raw: string | null | undefined): MeetingCategory[] {
   if (!raw) return [];
@@ -43,6 +59,7 @@ export function toUserProfile(row: UserRow): UserProfile {
     id: row.id,
     email: row.email,
     emailVerified: Boolean(row.emailVerified),
+    role: resolveUserRole(row.email, row.role),
     firstName: row.firstName || row.displayName,
     lastName: row.lastName,
     nickname: row.nickname ?? null,
@@ -131,6 +148,29 @@ export const requireAuthMiddleware: MiddlewareHandler<AppBindings> = async (c, n
         message: 'Musisz być zalogowany, aby wykonać tę operację.',
       },
       401,
+    );
+  }
+  await next();
+};
+
+export const requireAdminMiddleware: MiddlewareHandler<AppBindings> = async (c, next) => {
+  const user = c.get('user');
+  if (!user) {
+    return c.json(
+      {
+        error: 'UNAUTHORIZED',
+        message: 'Musisz być zalogowany, aby wykonać tę operację.',
+      },
+      401,
+    );
+  }
+  if (user.role !== 'ADMIN') {
+    return c.json(
+      {
+        error: 'FORBIDDEN',
+        message: 'Ta operacja jest dostępna wyłącznie dla administratora.',
+      },
+      403,
     );
   }
   await next();

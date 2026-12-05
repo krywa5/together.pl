@@ -193,6 +193,7 @@ export function MyMeetingsPage() {
                 key={meeting.id}
                 meeting={meeting}
                 isAuthenticated={true}
+                isAdmin={user.role === 'ADMIN'}
                 isResponding={leaveMutation.isPending}
                 onSelect={(m) =>
                   void navigate({

@@ -26,6 +26,7 @@ import {
   type CreateMeetingCommentInput,
   type MeetingComment,
 } from '@together/shared';
+import { AdminBadgeIcon } from '../../components/AdminBadgeIcon';
 import { UserAvatar } from '../../components/UserAvatar';
 
 export interface MeetingCommentsSectionProps {
@@ -132,6 +133,8 @@ export function MeetingCommentsSection({
                     >
                       {comment.authorName}
                     </Text>
+
+                    {comment.authorIsAdmin && <AdminBadgeIcon size={14} />}
 
                     {comment.authorRole === 'CREATOR' && (
                       <Badge

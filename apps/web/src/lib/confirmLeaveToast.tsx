@@ -106,3 +106,30 @@ export function showConfirmCancelMeetingToast({
     onConfirm,
   });
 }
+
+/**
+ * Displays an interactive confirmation toast asking whether the administrator really wants
+ * to permanently delete a meeting from the database (hard delete).
+ */
+export function showConfirmHardDeleteMeetingToast({
+  meetingId,
+  meetingTitle,
+  acceptedCount = 0,
+  onConfirm,
+}: ConfirmCancelToastOptions): void {
+  const participantsInfo =
+    acceptedCount > 0
+      ? ` Zapisani uczestnicy (${acceptedCount} os.) otrzymają powiadomienie e-mail.`
+      : '';
+
+  showActionConfirmToast({
+    toastId: `confirm-hard-delete-${meetingId}`,
+    color: 'red',
+    title: 'Trwale usunąć spotkanie z bazy?',
+    description: meetingTitle
+      ? `Spotkanie „${meetingTitle}” wraz ze wszystkimi komentarzami i czatem zostanie całkowicie skasowane z bazy D1.${participantsInfo} Tej operacji nie można cofnąć!`
+      : `Spotkanie wraz ze wszystkimi powiązanymi danymi zostanie całkowicie skasowane z bazy D1.${participantsInfo} Tej operacji nie można cofnąć!`,
+    confirmLabel: 'Tak, usuń trwale',
+    onConfirm,
+  });
+}

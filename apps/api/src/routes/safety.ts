@@ -1,9 +1,14 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { and, desc, eq } from 'drizzle-orm';
-import { blockedUserSummarySchema, createReportSchema } from '@together/shared';
-import { reports, userBlocks, users } from '../db/schema.js';
+import {
+  adminReportItemSchema,
+  blockedUserSummarySchema,
+  createReportSchema,
+} from '@together/shared';
+import { meetingComments, meetings, reports, userBlocks, users } from '../db/schema.js';
 import { buildAvatarUrl } from '../lib/avatar.js';
-import { requireAuthMiddleware } from '../lib/jwt.js';
+import { ADMIN_EMAIL, requireAdminMiddleware, requireAuthMiddleware } from '../lib/jwt.js';
+import { buildContentReportedEmail } from '../services/email.js';
 import type { AppBindings } from '../types.js';
 
 const errorSchema = z.object({ error: z.string(), message: z.string() });
@@ -13,7 +18,7 @@ const createReportRoute = createRoute({
   method: 'post',
   path: '/reports',
   tags: ['Safety'],
-  summary: 'Zgłoszenie spotkania, komentarza lub użytkownika',
+  summary: 'Zgłoszenie spotkania, komentarza lub użytkownika (wysyła alert do administratora)',
   middleware: [requireAuthMiddleware],
   request: {
     body: {
@@ -28,6 +33,57 @@ const createReportRoute = createRoute({
     },
     401: {
       description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const listReportsAdminRoute = createRoute({
+  method: 'get',
+  path: '/reports',
+  tags: ['Safety', 'Admin'],
+  summary: 'Lista wszystkich zgłoszeń naruszeń (wyłącznie dla administratora)',
+  middleware: [requireAdminMiddleware],
+  responses: {
+    200: {
+      description: 'Lista zgłoszeń',
+      content: {
+        'application/json': {
+          schema: z.object({ reports: z.array(adminReportItemSchema) }),
+        },
+      },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    403: {
+      description: 'Brak uprawnień administratora',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const deleteReportAdminRoute = createRoute({
+  method: 'delete',
+  path: '/reports/{id}',
+  tags: ['Safety', 'Admin'],
+  summary: 'Zamknięcie i usunięcie zgłoszenia z kolejki moderacji (wyłącznie dla administratora)',
+  middleware: [requireAdminMiddleware],
+  request: {
+    params: z.object({ id: z.string().min(1) }),
+  },
+  responses: {
+    200: {
+      description: 'Zgłoszenie zostało usunięte',
+      content: { 'application/json': { schema: okSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    403: {
+      description: 'Brak uprawnień administratora',
       content: { 'application/json': { schema: errorSchema } },
     },
   },
@@ -103,7 +159,53 @@ const unblockUserRoute = createRoute({
   },
 });
 
-export function createSafetyRouter() {
+export interface SafetyRouterOptions {
+  awaitNotifications?: boolean;
+}
+
+async function resolveReportTarget(
+  db: AppBindings['Variables']['db'],
+  targetType: 'MEETING' | 'COMMENT' | 'USER',
+  targetId: string,
+): Promise<{ targetSummary: string | null; targetMeetingId: string | null }> {
+  if (targetType === 'MEETING') {
+    const m = await db
+      .select({ title: meetings.title })
+      .from(meetings)
+      .where(eq(meetings.id, targetId))
+      .get();
+    return {
+      targetSummary: m ? m.title : null,
+      targetMeetingId: m ? targetId : null,
+    };
+  }
+  if (targetType === 'COMMENT') {
+    const cm = await db
+      .select({ content: meetingComments.content, meetingId: meetingComments.meetingId })
+      .from(meetingComments)
+      .where(eq(meetingComments.id, targetId))
+      .get();
+    return {
+      targetSummary: cm
+        ? cm.content.length > 100
+          ? `${cm.content.slice(0, 100)}…`
+          : cm.content
+        : null,
+      targetMeetingId: cm ? cm.meetingId : null,
+    };
+  }
+  const u = await db
+    .select({ displayName: users.displayName, email: users.email })
+    .from(users)
+    .where(eq(users.id, targetId))
+    .get();
+  return {
+    targetSummary: u ? `${u.displayName} (${u.email})` : null,
+    targetMeetingId: null,
+  };
+}
+
+export function createSafetyRouter(options: SafetyRouterOptions = {}) {
   const router = new OpenAPIHono<AppBindings>();
 
   router.openapi(createReportRoute, async (c) => {
@@ -123,7 +225,96 @@ export function createSafetyRouter() {
       details: body.details ?? '',
       createdAt: new Date().toISOString(),
     });
+
+    const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
+    const emailService = c.get('emailService');
+    const notifyAdminTask = (async () => {
+      const { targetSummary } = await resolveReportTarget(db, body.targetType, body.targetId);
+      const adminUsers = await db
+        .select({ email: users.email })
+        .from(users)
+        .where(eq(users.role, 'ADMIN'))
+        .all();
+
+      const adminEmails = new Set<string>([ADMIN_EMAIL]);
+      for (const admin of adminUsers) {
+        if (admin.email) adminEmails.add(admin.email.trim().toLowerCase());
+      }
+
+      for (const adminEmail of adminEmails) {
+        await emailService.send(
+          buildContentReportedEmail({
+            adminEmail,
+            reporterName: user.displayName,
+            reporterEmail: user.email,
+            targetType: body.targetType,
+            targetId: body.targetId,
+            targetSummary,
+            reason: body.reason,
+            details: body.details ?? '',
+            appUrl,
+          }),
+        );
+      }
+    })();
+
+    if (options.awaitNotifications) {
+      await notifyAdminTask;
+    } else {
+      try {
+        c.executionCtx.waitUntil(notifyAdminTask);
+      } catch {
+        await notifyAdminTask;
+      }
+    }
+
     return c.json({ id, ok: true }, 201);
+  });
+
+  router.openapi(listReportsAdminRoute, async (c) => {
+    const db = c.get('db');
+    const rows = await db
+      .select({
+        report: reports,
+        reporterName: users.displayName,
+        reporterEmail: users.email,
+      })
+      .from(reports)
+      .innerJoin(users, eq(reports.reporterId, users.id))
+      .orderBy(desc(reports.createdAt))
+      .all();
+
+    const items = await Promise.all(
+      rows.map(async (r) => {
+        const { targetSummary, targetMeetingId } = await resolveReportTarget(
+          db,
+          r.report.targetType,
+          r.report.targetId,
+        );
+        return {
+          id: r.report.id,
+          reporterId: r.report.reporterId,
+          reporterName: r.reporterName,
+          reporterEmail: r.reporterEmail,
+          targetType: r.report.targetType,
+          targetId: r.report.targetId,
+          targetSummary,
+          targetMeetingId,
+          reason: r.report.reason,
+          details: r.report.details,
+          createdAt: r.report.createdAt,
+        };
+      }),
+    );
+
+    return c.json({ reports: items }, 200);
+  });
+
+  router.openapi(deleteReportAdminRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const db = c.get('db');
+    await db.delete(reports).where(eq(reports.id, id));
+    return c.json({ ok: true }, 200);
   });
 
   router.openapi(listBlocksRoute, async (c) => {

@@ -11,7 +11,12 @@ import {
 import { meetingEndorsements, meetingResponses, meetings, users } from '../db/schema.js';
 import { buildAvatarUrl, decodeAvatarDataUrl } from '../lib/avatar.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
-import { parseStringList, requireAuthMiddleware, toUserProfile } from '../lib/jwt.js';
+import {
+  parseStringList,
+  requireAuthMiddleware,
+  resolveUserRole,
+  toUserProfile,
+} from '../lib/jwt.js';
 import type { AppBindings } from '../types.js';
 
 const errorSchema = z.object({
@@ -313,6 +318,7 @@ export function createProfileRouter() {
       {
         id: row.id,
         displayName: row.displayName,
+        role: resolveUserRole(row.email, row.role),
         avatarUrl: buildAvatarUrl(row.id, row.avatarUpdatedAt),
         bio: row.bio ?? '',
         interests: parseStringList(row.interests),

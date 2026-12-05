@@ -76,7 +76,10 @@ export function createApp(options: CreateAppOptions = {}) {
     '/api/v1/meetings',
     createMeetingsRouter({ awaitNotifications: options.awaitNotifications }),
   );
-  app.route('/api/v1/safety', createSafetyRouter());
+  app.route(
+    '/api/v1/safety',
+    createSafetyRouter({ awaitNotifications: options.awaitNotifications }),
+  );
   app.route('/api/v1/dev', createDevRouter());
 
   app.doc('/api/v1/doc', {

@@ -21,6 +21,7 @@ import {
 import {
   clearAuthCookie,
   requireAuthMiddleware,
+  resolveUserRole,
   setAuthCookie,
   signSessionToken,
   toUserProfile,
@@ -282,6 +283,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}) {
       id,
       email: body.email,
       emailVerified: false,
+      role: resolveUserRole(body.email),
       passwordHash,
       firstName: body.firstName,
       lastName: body.lastName,
@@ -674,6 +676,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}) {
         .set({
           googleId: googleSub,
           emailVerified: true,
+          role: resolveUserRole(email, userRow.role),
           updatedAt: now,
         })
         .where(eq(users.id, userRow.id));
@@ -702,6 +705,7 @@ export function createAuthRouter(options: AuthRouterOptions = {}) {
         id: userId,
         email,
         emailVerified: true,
+        role: resolveUserRole(email),
         googleId: googleSub,
         passwordHash: randomPasswordHash,
         firstName,

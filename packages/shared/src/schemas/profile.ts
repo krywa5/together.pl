@@ -111,6 +111,7 @@ export const updateProfileSchema = z
 export const publicUserProfileSchema = z.object({
   id: z.string(),
   displayName: z.string(),
+  role: z.enum(['USER', 'ADMIN']),
   avatarUrl: z.string().nullable(),
   bio: z.string(),
   interests: z.array(z.string()),
