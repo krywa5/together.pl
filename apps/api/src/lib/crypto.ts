@@ -75,3 +75,14 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   const actual = await deriveKey(password, salt, iterations);
   return constantTimeEqual(actual, expected);
 }
+
+/** Generates a 256-bit cryptographically random hex token for email verification / password reset. */
+export function generateOpaqueToken(): string {
+  return bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+/** Computes SHA-256 hex digest of a token so raw secrets are never persisted in D1. */
+export async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return bytesToHex(new Uint8Array(digest));
+}

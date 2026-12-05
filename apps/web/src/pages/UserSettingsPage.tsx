@@ -1,5 +1,16 @@
-import { Alert, Button, Card, Container, Group, Loader, Stack, Text, Title } from '@mantine/core';
-import { IconLock } from '@tabler/icons-react';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Container,
+  Group,
+  Loader,
+  Stack,
+  Text,
+  Title,
+} from '@mantine/core';
+import { IconCheck, IconLock, IconMailForward } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import type { ChangePasswordInput, UpdateProfileInput } from '@together/shared';
@@ -7,6 +18,7 @@ import {
   useChangePassword,
   useCurrentUser,
   useDeleteAvatar,
+  useResendVerification,
   useUpdateProfile,
   useUploadAvatar,
 } from '../api/hooks';
@@ -20,6 +32,7 @@ export function UserSettingsPage() {
   const uploadAvatar = useUploadAvatar();
   const deleteAvatar = useDeleteAvatar();
   const changePassword = useChangePassword();
+  const resendVerification = useResendVerification();
 
   if (isLoading) {
     return (
@@ -85,12 +98,54 @@ export function UserSettingsPage() {
     <Container size="md" py="sm">
       <Stack gap="lg">
         <div>
-          <Title order={2}>Ustawienia użytkownika</Title>
+          <Group gap="sm" align="center">
+            <Title order={2}>Ustawienia użytkownika</Title>
+            {user.emailVerified ? (
+              <Badge color="teal" variant="light" leftSection={<IconCheck size={12} />}>
+                E-mail zweryfikowany
+              </Badge>
+            ) : (
+              <Badge color="yellow" variant="light">
+                E-mail niezweryfikowany
+              </Badge>
+            )}
+          </Group>
           <Text size="sm" c="dimmed">
             Zarządzaj swoim awatarem, danymi wyświetlanymi przy spotkaniach i w komentarzach oraz
             hasłem do konta.
           </Text>
         </div>
+
+        {!user.emailVerified && (
+          <Alert
+            color="yellow"
+            variant="light"
+            icon={<IconMailForward size={18} />}
+            title="Potwierdź swój adres e-mail"
+          >
+            <Group justify="space-between" align="center" wrap="wrap">
+              <Text size="sm">
+                Wysłaliśmy link weryfikacyjny na <strong>{user.email}</strong>. Jeśli nie dotarł,
+                wyślij go ponownie.
+              </Text>
+              <Button
+                size="xs"
+                color="teal"
+                loading={resendVerification.isPending}
+                onClick={async () => {
+                  await resendVerification.mutateAsync();
+                  notifications.show({
+                    title: 'Wysłano link weryfikacyjny',
+                    message: `Sprawdź skrzynkę ${user.email}.`,
+                    color: 'teal',
+                  });
+                }}
+              >
+                Wyślij ponownie
+              </Button>
+            </Group>
+          </Alert>
+        )}
 
         <Card padding="xl" shadow="sm">
           <Stack gap="md">

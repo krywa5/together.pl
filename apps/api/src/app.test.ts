@@ -932,4 +932,76 @@ describe('together.pl API integration tests', () => {
     });
     expect(secondJoin.status).toBe(200);
   });
+
+  it('sends email verification on registration and supports full password reset flow', async () => {
+    const reg = await registerUser('verify@together.pl', 'Ewa', 'InitialPass123!');
+    expect((reg.user as { emailVerified?: boolean }).emailVerified).toBe(false);
+
+    // Registration should have sent EMAIL_VERIFICATION with token link
+    const verifyEmail = emailService.sent.find(
+      (e) => e.kind === 'EMAIL_VERIFICATION' && e.to === 'verify@together.pl',
+    );
+    expect(verifyEmail).toBeDefined();
+    const verifyTokenMatch = verifyEmail?.text.match(/verify-email\?token=([a-f0-9]+)/);
+    expect(verifyTokenMatch?.[1]).toBeTruthy();
+
+    // Verify email with token -> 200 and emailVerified becomes true
+    const verifyRes = await apiRequest('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token: verifyTokenMatch![1] }),
+    });
+    expect(verifyRes.status).toBe(200);
+
+    const meRes = await apiRequest('/api/v1/auth/me', { token: reg.token });
+    expect(((await meRes.json()) as { emailVerified: boolean }).emailVerified).toBe(true);
+
+    // Reusing the same token fails -> 400
+    const reuseRes = await apiRequest('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token: verifyTokenMatch![1] }),
+    });
+    expect(reuseRes.status).toBe(400);
+
+    // Forgot password -> 200 even for unknown email, sends PASSWORD_RESET for real user
+    const unknownForgot = await apiRequest('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'nobody@together.pl' }),
+    });
+    expect(unknownForgot.status).toBe(200);
+
+    const forgotRes = await apiRequest('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'verify@together.pl' }),
+    });
+    expect(forgotRes.status).toBe(200);
+
+    const resetEmail = emailService.sent.find(
+      (e) => e.kind === 'PASSWORD_RESET' && e.to === 'verify@together.pl',
+    );
+    const resetTokenMatch = resetEmail?.text.match(/reset-password\?token=([a-f0-9]+)/);
+    expect(resetTokenMatch?.[1]).toBeTruthy();
+
+    // Complete password reset -> old password fails, new password works
+    const resetRes = await apiRequest('/api/v1/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({
+        token: resetTokenMatch![1],
+        newPassword: 'ResetPassword789!',
+        confirmPassword: 'ResetPassword789!',
+      }),
+    });
+    expect(resetRes.status).toBe(200);
+
+    const oldLogin = await apiRequest('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'verify@together.pl', password: 'InitialPass123!' }),
+    });
+    expect(oldLogin.status).toBe(401);
+
+    const newLogin = await apiRequest('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: 'verify@together.pl', password: 'ResetPassword789!' }),
+    });
+    expect(newLogin.status).toBe(200);
+  });
 });

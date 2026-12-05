@@ -31,6 +31,7 @@ export function toUserProfile(row: UserRow): UserProfile {
   return {
     id: row.id,
     email: row.email,
+    emailVerified: Boolean(row.emailVerified),
     firstName: row.firstName || row.displayName,
     lastName: row.lastName,
     nickname: row.nickname ?? null,

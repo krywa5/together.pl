@@ -3,6 +3,7 @@ import type {
   ChangePasswordInput,
   CreateMeetingCommentInput,
   CreateMeetingInput,
+  ForgotPasswordInput,
   LoginInput,
   MeetingCategory,
   MeetingComment,
@@ -11,6 +12,7 @@ import type {
   MeetingMode,
   MeetingSummary,
   RegisterInput,
+  ResetPasswordInput,
   UpdateMeetingInput,
   UpdateProfileInput,
   UpdateSettingsInput,
@@ -107,6 +109,33 @@ export const apiClient = {
   logout(): Promise<{ ok: boolean }> {
     return request<{ ok: boolean }>('/api/v1/auth/logout', {
       method: 'POST',
+    });
+  },
+
+  verifyEmail(token: string): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+  },
+
+  resendVerification(): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/api/v1/auth/resend-verification', {
+      method: 'POST',
+    });
+  },
+
+  forgotPassword(input: ForgotPasswordInput): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  resetPassword(input: ResetPasswordInput): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>('/api/v1/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify(input),
     });
   },
 

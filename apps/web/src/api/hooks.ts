@@ -3,9 +3,11 @@ import type {
   ChangePasswordInput,
   CreateMeetingCommentInput,
   CreateMeetingInput,
+  ForgotPasswordInput,
   LoginInput,
   MeetingDecision,
   RegisterInput,
+  ResetPasswordInput,
   UpdateMeetingInput,
   UpdateProfileInput,
   UpdateSettingsInput,
@@ -58,6 +60,34 @@ export function useLogout() {
       qc.setQueryData(queryKeys.me, null);
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
+  });
+}
+
+export function useVerifyEmail() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (token: string) => apiClient.verifyEmail(token),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.me });
+    },
+  });
+}
+
+export function useResendVerification() {
+  return useMutation({
+    mutationFn: () => apiClient.resendVerification(),
+  });
+}
+
+export function useForgotPassword() {
+  return useMutation({
+    mutationFn: (input: ForgotPasswordInput) => apiClient.forgotPassword(input),
+  });
+}
+
+export function useResetPassword() {
+  return useMutation({
+    mutationFn: (input: ResetPasswordInput) => apiClient.resetPassword(input),
   });
 }
 

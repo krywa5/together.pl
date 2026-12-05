@@ -5,6 +5,9 @@ export const users = sqliteTable(
   {
     id: text('id').primaryKey(),
     email: text('email').notNull(),
+    emailVerified: integer('email_verified', { mode: 'boolean' })
+      .notNull()
+      .default(false),
     passwordHash: text('password_hash').notNull(),
     firstName: text('first_name').notNull().default(''),
     lastName: text('last_name').notNull().default(''),
@@ -103,6 +106,25 @@ export const meetingComments = sqliteTable(
   ],
 );
 
+export const authTokens = sqliteTable(
+  'auth_tokens',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull(),
+    type: text('type', { enum: ['EMAIL_VERIFY', 'PASSWORD_RESET'] }).notNull(),
+    expiresAt: text('expires_at').notNull(),
+    usedAt: text('used_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('auth_tokens_hash_unique').on(table.tokenHash),
+    index('auth_tokens_user_type_idx').on(table.userId, table.type),
+  ],
+);
+
 export const emailLogs = sqliteTable(
   'email_logs',
   {
@@ -111,7 +133,14 @@ export const emailLogs = sqliteTable(
     subject: text('subject').notNull(),
     bodyText: text('body_text').notNull(),
     kind: text('kind', {
-      enum: ['NEARBY_MEETING', 'PARTICIPANT_JOINED', 'PARTICIPANT_LEFT', 'MEETING_UPDATED'],
+      enum: [
+        'NEARBY_MEETING',
+        'PARTICIPANT_JOINED',
+        'PARTICIPANT_LEFT',
+        'MEETING_UPDATED',
+        'EMAIL_VERIFICATION',
+        'PASSWORD_RESET',
+      ],
     }).notNull(),
     status: text('status', { enum: ['LOGGED', 'SENT', 'FAILED'] }).notNull(),
     error: text('error'),

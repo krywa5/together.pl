@@ -8,7 +8,9 @@ export type EmailKind =
   | 'NEARBY_MEETING'
   | 'PARTICIPANT_JOINED'
   | 'PARTICIPANT_LEFT'
-  | 'MEETING_UPDATED';
+  | 'MEETING_UPDATED'
+  | 'EMAIL_VERIFICATION'
+  | 'PASSWORD_RESET';
 
 export interface EmailMessage {
   to: string;
@@ -300,6 +302,91 @@ export function buildMeetingUpdatedEmail(params: {
     text,
     html,
     kind: 'MEETING_UPDATED',
+  };
+}
+
+export function buildEmailVerificationEmail(params: {
+  recipientEmail: string;
+  recipientName: string;
+  token: string;
+  appUrl: string;
+}): EmailMessage {
+  const verifyUrl = `${params.appUrl.replace(/\/$/, '')}/verify-email?token=${encodeURIComponent(params.token)}`;
+  const subject = '[together.pl] Potwierdź swój adres e-mail';
+  const text = [
+    `Cześć ${params.recipientName}!`,
+    '',
+    'Dziękujemy za rejestrację w together.pl. Kliknij poniższy link, aby potwierdzić swój adres e-mail (ważny 24 godziny):',
+    verifyUrl,
+    '',
+    'Jeśli to nie Ty zakładałeś(aś) konto, po prostu zignoruj tę wiadomość.',
+    '',
+    '— zespół together.pl',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; color: #1f2937;">
+      <h2 style="color: #0d9488; margin-bottom: 8px;">Potwierdź swój adres e-mail</h2>
+      <p>Cześć <strong>${escapeHtml(params.recipientName)}</strong>!</p>
+      <p>Kliknij przycisk poniżej, aby zweryfikować swoje konto w <strong>together.pl</strong> (link jest ważny 24 godziny):</p>
+      <p style="margin: 24px 0;">
+        <a href="${escapeHtml(verifyUrl)}" style="background: #0d9488; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
+          Potwierdź adres e-mail
+        </a>
+      </p>
+      <p style="font-size: 12px; color: #6b7280;">Jeśli to nie Ty zakładałeś(aś) konto, zignoruj tę wiadomość.</p>
+    </div>
+  `.trim();
+
+  return {
+    to: params.recipientEmail,
+    subject,
+    text,
+    html,
+    kind: 'EMAIL_VERIFICATION',
+  };
+}
+
+export function buildPasswordResetEmail(params: {
+  recipientEmail: string;
+  recipientName: string;
+  token: string;
+  appUrl: string;
+}): EmailMessage {
+  const resetUrl = `${params.appUrl.replace(/\/$/, '')}/reset-password?token=${encodeURIComponent(params.token)}`;
+  const subject = '[together.pl] Resetowanie hasła';
+  const text = [
+    `Cześć ${params.recipientName}!`,
+    '',
+    'Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta w together.pl.',
+    'Kliknij poniższy link, aby ustawić nowe hasło (ważny 1 godzinę):',
+    resetUrl,
+    '',
+    'Jeśli to nie Ty prosiłeś(aś) o zmianę hasła, zignoruj tę wiadomość — Twoje obecne hasło pozostaje bezpieczne.',
+    '',
+    '— zespół together.pl',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; color: #1f2937;">
+      <h2 style="color: #0d9488; margin-bottom: 8px;">Resetowanie hasła</h2>
+      <p>Cześć <strong>${escapeHtml(params.recipientName)}</strong>!</p>
+      <p>Kliknij przycisk poniżej, aby ustawić nowe hasło do konta w <strong>together.pl</strong> (link jest ważny 1 godzinę):</p>
+      <p style="margin: 24px 0;">
+        <a href="${escapeHtml(resetUrl)}" style="background: #0d9488; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
+          Ustaw nowe hasło
+        </a>
+      </p>
+      <p style="font-size: 12px; color: #6b7280;">Jeśli nie prosiłeś(aś) o reset hasła, możesz bezpiecznie zignorować tę wiadomość.</p>
+    </div>
+  `.trim();
+
+  return {
+    to: params.recipientEmail,
+    subject,
+    text,
+    html,
+    kind: 'PASSWORD_RESET',
   };
 }
 

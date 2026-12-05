@@ -37,6 +37,12 @@ export function LoginPage() {
           />
 
           <Text size="sm" ta="center" c="dimmed">
+            <Anchor component={Link} to="/forgot-password" fw={600} c="teal.7">
+              Nie pamiętasz hasła?
+            </Anchor>
+          </Text>
+
+          <Text size="sm" ta="center" c="dimmed">
             Nie masz jeszcze konta?{' '}
             <Anchor component={Link} to="/register" fw={600} c="teal.7">
               Załóż darmowe konto

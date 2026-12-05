@@ -68,7 +68,7 @@ export function createApp(options: CreateAppOptions = {}) {
     c.json({ status: 'ok', service: 'together.pl-api' }),
   );
 
-  app.route('/api/v1/auth', createAuthRouter());
+  app.route('/api/v1/auth', createAuthRouter({ awaitNotifications: options.awaitNotifications }));
   app.route('/api/v1/users', createSettingsRouter());
   app.route('/api/v1/users', createProfileRouter());
   app.route(
