@@ -304,7 +304,7 @@ export const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
             <span className="together-mobile-nav__add">
               <IconMapPinPlus size={17} />
             </span>
-            <Text size="10px" fw={700} c="teal.6" lh={1.2}>
+            <Text size="10px" fw={700} lh={1.2} className="together-mobile-nav__add-label">
               Dodaj
             </Text>
           </Link>

@@ -1,5 +1,5 @@
 /* together.pl Service Worker — PWA shell caching & Web Push */
-const STATIC_CACHE = 'together-static-v2';
+const STATIC_CACHE = 'together-static-v3';
 const SHELL_ASSETS = [
   '/manifest.webmanifest',
   '/favicon.svg',
