@@ -27,7 +27,7 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <MantineProvider theme={theme} defaultColorScheme="light">
+      <MantineProvider theme={theme} defaultColorScheme="auto">
         <DatesProvider settings={{ locale: 'pl', firstDayOfWeek: 1 }}>
           <Notifications position="top-right" />
           <RouterProvider router={router} />

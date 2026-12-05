@@ -170,7 +170,7 @@ export function MeetingDetailsPage() {
             component={Link}
             to="/"
             variant="subtle"
-            color="dark"
+            color="gray"
             leftSection={<IconArrowLeft size={16} />}
           >
             Wróć do mapy spotkań

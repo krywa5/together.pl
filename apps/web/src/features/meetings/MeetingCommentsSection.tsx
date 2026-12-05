@@ -82,7 +82,15 @@ export function MeetingCommentsSection({
       </Group>
 
       {comments.length === 0 ? (
-        <Paper withBorder p="md" radius="md" bg="gray.0">
+        <Paper
+          withBorder
+          p="md"
+          radius="md"
+          style={{
+            backgroundColor:
+              'light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7))',
+          }}
+        >
           <Text size="sm" c="dimmed">
             Brak komentarzy. Masz pytanie o miejsce zbiórki lub szczegóły? Napisz pierwszy komentarz!
           </Text>

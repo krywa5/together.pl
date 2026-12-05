@@ -20,6 +20,7 @@ import {
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import { useCurrentUser, useLogout } from '../api/hooks';
+import { ColorSchemeToggle } from './ColorSchemeToggle';
 import { UserAvatar } from './UserAvatar';
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -40,12 +41,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <AppShell header={{ height: 68 }} footer={{ height: 44 }} padding="md">
-      <AppShell.Header
-        style={{
-          borderBottom: '1px solid var(--mantine-color-gray-2)',
-          backgroundColor: '#ffffff',
-        }}
-      >
+      <AppShell.Header>
         <Container size="xl" h="100%">
           <Group h="100%" justify="space-between">
             <Group gap="xl">
@@ -56,7 +52,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     fw={800}
                     size="xl"
                     style={{ letterSpacing: '-0.03em' }}
-                    c="dark.8"
                   >
                     together<Text span c="teal.6" inherit>.pl</Text>
                   </Text>
@@ -97,6 +92,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Group>
 
             <Group gap="sm">
+              <ColorSchemeToggle />
               {user ? (
                 <Menu shadow="md" width={230} position="bottom-end">
                   <Menu.Target>
@@ -140,7 +136,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </Menu>
               ) : (
                 <>
-                  <Button component={Link} to="/login" variant="subtle" color="dark">
+                  <Button component={Link} to="/login" variant="subtle" color="gray">
                     Zaloguj się
                   </Button>
                   <Button component={Link} to="/register" color="teal">
@@ -157,12 +153,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <Container size="xl">{children}</Container>
       </AppShell.Main>
 
-      <AppShell.Footer
-        style={{
-          borderTop: '1px solid var(--mantine-color-gray-2)',
-          backgroundColor: '#ffffff',
-        }}
-      >
+      <AppShell.Footer>
         <Container size="xl" h="100%">
           <Group h="100%" justify="center" align="center">
             <Text size="xs" c="dimmed">

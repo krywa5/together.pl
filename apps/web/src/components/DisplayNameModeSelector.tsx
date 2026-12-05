@@ -35,7 +35,16 @@ export function DisplayNameModeSelector({
   });
 
   return (
-    <Paper withBorder p="md" radius="md" bg={hasNickname ? undefined : 'gray.0'}>
+    <Paper
+      withBorder
+      p="md"
+      radius="md"
+      style={{
+        backgroundColor: hasNickname
+          ? undefined
+          : 'light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7))',
+      }}
+    >
       <Stack gap="sm">
         <Group justify="space-between" align="center" wrap="wrap">
           <Box>

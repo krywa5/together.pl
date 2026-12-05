@@ -89,7 +89,7 @@ export function EditMeetingPage() {
         <Group>
           <Button
             variant="subtle"
-            color="dark"
+            color="gray"
             leftSection={<IconArrowLeft size={16} />}
             onClick={() =>
               void navigate({

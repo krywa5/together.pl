@@ -72,7 +72,9 @@ export function MeetingCard({
       style={{
         borderColor: highlighted ? 'var(--mantine-color-teal-5)' : undefined,
         opacity: isArchived ? 0.84 : 1,
-        backgroundColor: isArchived ? 'var(--mantine-color-gray-0)' : undefined,
+        backgroundColor: isArchived
+          ? 'light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7))'
+          : undefined,
         cursor: onSelect ? 'pointer' : undefined,
         transition: 'border-color 150ms ease, box-shadow 150ms ease',
       }}
@@ -161,7 +163,7 @@ export function MeetingCard({
         </div>
 
         {meeting.description && (
-          <Text size="sm" c="dark.4" lineClamp={2}>
+          <Text size="sm" c="dimmed" lineClamp={2}>
             {meeting.description}
           </Text>
         )}
