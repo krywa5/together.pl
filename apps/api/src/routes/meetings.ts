@@ -1,5 +1,5 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, ne } from 'drizzle-orm';
 import {
   createChatMessageSchema,
   createMeetingCommentSchema,
@@ -52,6 +52,9 @@ const errorSchema = z.object({
 const meetingIdParamSchema = z.object({
   id: z.string().min(1),
 });
+
+const MAX_MEETINGS_PER_DAY = 10;
+const MEETING_RATE_LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000; // 24h
 
 const listMeetingsRoute = createRoute({
   method: 'get',
@@ -114,6 +117,10 @@ const createMeetingRoute = createRoute({
     },
     401: {
       description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    429: {
+      description: 'Przekroczono limit 10 spotkań na dobę',
       content: { 'application/json': { schema: errorSchema } },
     },
   },
@@ -864,7 +871,42 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
 
     const body = c.req.valid('json');
     const db = c.get('db');
-    const now = new Date().toISOString();
+    const nowDate = new Date();
+    const now = nowDate.toISOString();
+
+    if (user.role !== 'ADMIN') {
+      const windowStartIso = new Date(
+        nowDate.getTime() - MEETING_RATE_LIMIT_WINDOW_MS,
+      ).toISOString();
+      const recentMeetings = await db
+        .select({ createdAt: meetings.createdAt })
+        .from(meetings)
+        .where(and(eq(meetings.creatorId, user.id), gte(meetings.createdAt, windowStartIso)))
+        .orderBy(asc(meetings.createdAt))
+        .all();
+
+      if (recentMeetings.length >= MAX_MEETINGS_PER_DAY) {
+        const oldestCreatedMs = new Date(recentMeetings[0]!.createdAt).getTime();
+        const retryAfterSec = Math.max(
+          1,
+          Math.ceil((oldestCreatedMs + MEETING_RATE_LIMIT_WINDOW_MS - nowDate.getTime()) / 1000),
+        );
+        const retryAfterMin = Math.max(1, Math.ceil(retryAfterSec / 60));
+        const retryLabel =
+          retryAfterMin >= 60
+            ? `za ok. ${Math.ceil(retryAfterMin / 60)} godz.`
+            : `za ok. ${retryAfterMin} min.`;
+        c.header('Retry-After', String(retryAfterSec));
+        return c.json(
+          {
+            error: 'RATE_LIMIT_EXCEEDED',
+            message: `Możesz utworzyć maksymalnie ${MAX_MEETINGS_PER_DAY} spotkań w ciągu doby. Spróbuj ponownie ${retryLabel}`,
+          },
+          429,
+        );
+      }
+    }
+
     const id = crypto.randomUUID();
     const startsAt = body.mode === 'NOW' ? now : (body.startsAt ?? now);
 
@@ -890,22 +932,25 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
 
     await db.insert(meetings).values(newMeeting);
 
-    const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
-    const notificationTask = notifyNearbyUsers({
-      db,
-      emailService: c.get('emailService'),
-      meeting: newMeeting,
-      creatorName: user.displayName,
-      appUrl,
-    });
+    // Broadcast nearby emails only for verified accounts (or admins) to prevent bot/throwaway spam
+    if (user.emailVerified || user.role === 'ADMIN') {
+      const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
+      const notificationTask = notifyNearbyUsers({
+        db,
+        emailService: c.get('emailService'),
+        meeting: newMeeting,
+        creatorName: user.displayName,
+        appUrl,
+      });
 
-    if (options.awaitNotifications) {
-      await notificationTask;
-    } else {
-      try {
-        c.executionCtx.waitUntil(notificationTask);
-      } catch {
+      if (options.awaitNotifications) {
         await notificationTask;
+      } else {
+        try {
+          c.executionCtx.waitUntil(notificationTask);
+        } catch {
+          await notificationTask;
+        }
       }
     }
 

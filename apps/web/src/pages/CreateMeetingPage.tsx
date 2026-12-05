@@ -9,7 +9,7 @@ import {
   Text,
   Title,
 } from '@mantine/core';
-import { IconCopy, IconLock } from '@tabler/icons-react';
+import { IconCopy, IconLock, IconMailExclamation } from '@tabler/icons-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import type { CreateMeetingInput } from '@together/shared';
@@ -57,7 +57,10 @@ export function CreateMeetingPage() {
     const created = await createMeeting.mutateAsync(values);
     notifications.show({
       title: 'Spotkanie opublikowane!',
-      message: 'Osoby w okolicy otrzymały powiadomienie e-mail.',
+      message:
+        user?.emailVerified || user?.role === 'ADMIN'
+          ? 'Osoby w okolicy otrzymały powiadomienie e-mail.'
+          : 'Spotkanie jest już widoczne na mapie. Potwierdź swój adres e-mail w ustawieniach, aby wysyłać powiadomienia do osób w okolicy.',
       color: 'teal',
     });
     void navigate({ to: '/meetings/$meetingId', params: { meetingId: created.id } });
@@ -92,6 +95,25 @@ export function CreateMeetingPage() {
               Powiedz gdzie jesteś lub kiedy się wybierasz — powiadomimy chętnych w okolicy.
             </Text>
           </div>
+
+          {user && !user.emailVerified && user.role !== 'ADMIN' && (
+            <Alert
+              color="yellow"
+              variant="light"
+              icon={<IconMailExclamation size={16} />}
+              title="Niezweryfikowany adres e-mail"
+            >
+              <Group justify="space-between" align="center" wrap="wrap">
+                <Text size="sm">
+                  Spotkanie pojawi się na mapie, ale powiadomienia e-mail do osób w okolicy
+                  wysyłamy dopiero po potwierdzeniu adresu e-mail.
+                </Text>
+                <Button component={Link} to="/profile" size="xs" variant="light" color="yellow">
+                  Zweryfikuj w ustawieniach
+                </Button>
+              </Group>
+            </Alert>
+          )}
 
           {template && (
             <Alert color="teal" variant="light" icon={<IconCopy size={16} />}>

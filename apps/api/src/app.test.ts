@@ -93,6 +93,19 @@ describe('together.pl API integration tests', () => {
     };
   }
 
+  async function verifyUserEmail(email: string) {
+    const verifyEmail = [...emailService.sent]
+      .reverse()
+      .find((e) => e.kind === 'EMAIL_VERIFICATION' && e.to === email);
+    const token = verifyEmail?.text.match(/verify-email\?token=([a-f0-9]+)/)?.[1];
+    expect(token).toBeTruthy();
+    const res = await apiRequest('/api/v1/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    });
+    expect(res.status).toBe(200);
+  }
+
   it('serves health check and OpenAPI 3.1 spec for future mobile clients', async () => {
     const health = await apiRequest('/api/v1/health');
     expect(health.status).toBe(200);
@@ -174,6 +187,7 @@ describe('together.pl API integration tests', () => {
 
   it('notifies nearby users (including 1m neighbor at 0km) and notifies creator on accept', async () => {
     const creator = await registerUser('adam@together.pl', 'Adam');
+    await verifyUserEmail('adam@together.pl');
     const neighbor1m = await registerUser('kasia@together.pl', 'Kasia');
     const nearbyUser = await registerUser('marek@together.pl', 'Marek');
     const farUser = await registerUser('ola@together.pl', 'Ola');
@@ -800,6 +814,7 @@ describe('together.pl API integration tests', () => {
 
   it('filters meetings by category and respects user notificationCategories preferences', async () => {
     const creator = await registerUser('cat-creator@together.pl', 'Adam');
+    await verifyUserEmail('cat-creator@together.pl');
     const sportFan = await registerUser('sport@together.pl', 'Borys');
     const allFan = await registerUser('all@together.pl', 'Celina');
 
@@ -1856,5 +1871,117 @@ describe('together.pl API integration tests', () => {
     });
     expect(hardDelRes.status).toBe(200);
     expect((await apiRequest(`/api/v1/meetings/${meeting.id}`)).status).toBe(404);
+  });
+
+  it('enforces a rate limit of 10 meetings per 24h per user (excluding ADMIN) and requires verified email for NEARBY_MEETING', async () => {
+    const regular = await registerUser('spammer@together.pl', 'Marek');
+    const neighbor = await registerUser('neighbor-check@together.pl', 'Ewa');
+    const admin = await registerUser('k.wasilewski92@gmail.com', 'Krystian');
+
+    await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token: neighbor.token,
+      body: JSON.stringify({
+        notificationsEnabled: true,
+        notificationRadiusKm: 10,
+        homeLat: 52.23,
+        homeLng: 21.01,
+        homeLocationLabel: 'Warszawa',
+      }),
+    });
+
+    // Unverified regular user creates meeting #1 -> succeeds (201), but does NOT broadcast NEARBY_MEETING
+    emailService.sent.length = 0;
+    const unverifiedRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: regular.token,
+      body: JSON.stringify({
+        title: 'Spotkanie #1',
+        mode: 'NOW',
+        category: 'WALK',
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Park',
+      }),
+    });
+    expect(unverifiedRes.status).toBe(201);
+    expect(emailService.sent.filter((e) => e.kind === 'NEARBY_MEETING')).toHaveLength(0);
+
+    // After verifying email, meeting #2 DOES broadcast NEARBY_MEETING to neighbor
+    await apiRequest('/api/v1/auth/resend-verification', {
+      method: 'POST',
+      token: regular.token,
+    });
+    await verifyUserEmail('spammer@together.pl');
+    emailService.sent.length = 0;
+
+    const verifiedRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: regular.token,
+      body: JSON.stringify({
+        title: 'Spotkanie #2',
+        mode: 'NOW',
+        category: 'WALK',
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Park',
+      }),
+    });
+    expect(verifiedRes.status).toBe(201);
+    expect(
+      emailService.sent.filter((e) => e.kind === 'NEARBY_MEETING').map((e) => e.to),
+    ).toEqual(['neighbor-check@together.pl']);
+
+    for (let i = 3; i <= 10; i += 1) {
+      const res = await apiRequest('/api/v1/meetings', {
+        method: 'POST',
+        token: regular.token,
+        body: JSON.stringify({
+          title: `Spotkanie #${i}`,
+          mode: 'NOW',
+          category: 'WALK',
+          lat: 52.23,
+          lng: 21.01,
+          locationName: 'Park',
+        }),
+      });
+      expect(res.status).toBe(201);
+    }
+
+    // 11th meeting within 24h -> 429 RATE_LIMIT_EXCEEDED + Retry-After header
+    const blockedRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: regular.token,
+      body: JSON.stringify({
+        title: 'Spotkanie #11',
+        mode: 'NOW',
+        category: 'WALK',
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Park',
+      }),
+    });
+    expect(blockedRes.status).toBe(429);
+    expect(blockedRes.headers.get('Retry-After')).toBeTruthy();
+    const errBody = (await blockedRes.json()) as { error: string; message: string };
+    expect(errBody.error).toBe('RATE_LIMIT_EXCEEDED');
+    expect(errBody.message).toContain('w ciągu doby');
+
+    // Admin is not blocked by the daily user rate limit
+    for (let i = 1; i <= 11; i += 1) {
+      const res = await apiRequest('/api/v1/meetings', {
+        method: 'POST',
+        token: admin.token,
+        body: JSON.stringify({
+          title: `Admin spotkanie #${i}`,
+          mode: 'NOW',
+          category: 'WALK',
+          lat: 52.23,
+          lng: 21.01,
+          locationName: 'Park',
+        }),
+      });
+      expect(res.status).toBe(201);
+    }
   });
 });
