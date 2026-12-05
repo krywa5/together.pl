@@ -11,6 +11,7 @@ export type EmailKind =
   | 'MEETING_UPDATED'
   | 'NEW_COMMENT'
   | 'MEETING_REMINDER'
+  | 'WAITLIST_SPOT_OPEN'
   | 'EMAIL_VERIFICATION'
   | 'PASSWORD_RESET';
 
@@ -410,6 +411,51 @@ export function buildMeetingReminderEmail(params: {
     text,
     html,
     kind: 'MEETING_REMINDER',
+  };
+}
+
+export function buildWaitlistSpotOpenEmail(params: {
+  recipientEmail: string;
+  recipientName: string;
+  meetingId: string;
+  title: string;
+  locationName: string;
+  appUrl: string;
+}): EmailMessage {
+  const meetingUrl = `${params.appUrl.replace(/\/$/, '')}/meetings/${params.meetingId}`;
+  const subject = `[together.pl] Zwolniło się miejsce na spotkaniu „${params.title}”!`;
+  const text = [
+    `Cześć ${params.recipientName}!`,
+    '',
+    `Dobra wiadomość — zwolniło się miejsce na spotkaniu „${params.title}” (${params.locationName}), na którego liście rezerwowej jesteś.`,
+    '',
+    `Wejdź na stronę spotkania i dołącz, zanim ktoś inny zajmie miejsce:`,
+    meetingUrl,
+    '',
+    '— zespół together.pl',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; color: #1f2937;">
+      <h2 style="color: #0d9488; margin-bottom: 8px;">Zwolniło się miejsce na spotkaniu!</h2>
+      <p>Cześć <strong>${escapeHtml(params.recipientName)}</strong>!</p>
+      <p>
+        Zwolniło się miejsce na spotkaniu <strong>„${escapeHtml(params.title)}”</strong> (${escapeHtml(params.locationName)}).
+      </p>
+      <p style="margin: 24px 0;">
+        <a href="${escapeHtml(meetingUrl)}" style="background: #0d9488; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
+          Dołącz do spotkania teraz
+        </a>
+      </p>
+    </div>
+  `.trim();
+
+  return {
+    to: params.recipientEmail,
+    subject,
+    text,
+    html,
+    kind: 'WAITLIST_SPOT_OPEN',
   };
 }
 

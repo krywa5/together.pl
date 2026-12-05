@@ -1532,4 +1532,62 @@ describe('together.pl API integration tests', () => {
     const sport = (await sportRes.json()) as { meetings: Array<{ title: string }> };
     expect(sport.meetings.map((m) => m.title)).toEqual(['Siatkówka plażowa']);
   });
+
+  it('supports waitlist on FULL meetings and emails waitlisted users when a spot reopens', async () => {
+    const host = await registerUser('wl-host@together.pl', 'Marek');
+    const p1 = await registerUser('wl-p1@together.pl', 'Ola');
+    const p2 = await registerUser('wl-p2@together.pl', 'Krzysiek');
+
+    const mRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({
+        title: 'Kawa 1-na-1',
+        mode: 'NOW',
+        category: 'COFFEE',
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Mokotów',
+        maxParticipants: 1,
+      }),
+    });
+    const meeting = (await mRes.json()) as { id: string };
+
+    // Ola takes the only spot -> FULL
+    await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: p1.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+
+    // Krzysiek joins waitlist -> waitlistCount=1, isOnWaitlist=true
+    const wlRes = await apiRequest(`/api/v1/meetings/${meeting.id}/waitlist`, {
+      method: 'POST',
+      token: p2.token,
+    });
+    expect(wlRes.status).toBe(200);
+    const wlDetails = (await wlRes.json()) as { waitlistCount: number; isOnWaitlist: boolean };
+    expect(wlDetails).toMatchObject({ waitlistCount: 1, isOnWaitlist: true });
+
+    // Ola leaves -> meeting reopens -> Krzysiek gets WAITLIST_SPOT_OPEN email
+    emailService.sent.length = 0;
+    const leaveRes = await apiRequest(`/api/v1/meetings/${meeting.id}/leave`, {
+      method: 'POST',
+      token: p1.token,
+    });
+    expect(leaveRes.status).toBe(200);
+
+    const spotEmails = emailService.sent.filter((e) => e.kind === 'WAITLIST_SPOT_OPEN');
+    expect(spotEmails.map((e) => e.to)).toEqual(['wl-p2@together.pl']);
+
+    // Krzysiek now joins -> automatically removed from waitlist
+    const joinRes = await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: p2.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    expect(joinRes.status).toBe(200);
+    const afterJoin = (await joinRes.json()) as { waitlistCount: number; isOnWaitlist: boolean };
+    expect(afterJoin).toMatchObject({ waitlistCount: 0, isOnWaitlist: false });
+  });
 });

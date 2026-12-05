@@ -26,6 +26,7 @@ import {
   meetingComments,
   meetingEndorsements,
   meetingResponses,
+  meetingWaitlist,
   meetings,
   users,
 } from '../db/schema.js';
@@ -38,6 +39,7 @@ import {
   notifyNearbyUsers,
   notifyOnNewComment,
   notifyParticipantsOnUpdate,
+  notifyWaitlistSpotOpen,
 } from '../services/meetingNotifications.js';
 import type { AppBindings } from '../types.js';
 
@@ -447,6 +449,60 @@ const updateArrivalStatusRoute = createRoute({
   },
 });
 
+const joinWaitlistRoute = createRoute({
+  method: 'post',
+  path: '/{id}/waitlist',
+  tags: ['Meetings'],
+  summary: 'Zapisanie się na listę rezerwową pełnego spotkania',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: 'Zapisano na listę rezerwową',
+      content: { 'application/json': { schema: meetingDetailsSchema } },
+    },
+    400: {
+      description: 'Nie można zapisać się na listę rezerwową',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const leaveWaitlistRoute = createRoute({
+  method: 'delete',
+  path: '/{id}/waitlist',
+  tags: ['Meetings'],
+  summary: 'Wypisanie się z listy rezerwowej spotkania',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: 'Wypisano z listy rezerwowej',
+      content: { 'application/json': { schema: meetingDetailsSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
 export interface MeetingsRouterOptions {
   awaitNotifications?: boolean;
 }
@@ -564,6 +620,12 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
           .all()
       : [];
 
+    const waitlistRows = await db
+      .select({ userId: meetingWaitlist.userId })
+      .from(meetingWaitlist)
+      .where(eq(meetingWaitlist.meetingId, meetingId))
+      .all();
+
     return {
       id: row.meeting.id,
       creatorId: row.meeting.creatorId,
@@ -590,6 +652,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       participants,
       comments,
       myEndorsedUserIds: myEndorsedRows.map((e) => e.toUserId),
+      waitlistCount: waitlistRows.length,
+      isOnWaitlist: Boolean(currentUser && waitlistRows.some((w) => w.userId === currentUser.id)),
     };
   }
 
@@ -920,6 +984,11 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       acceptedCount += 1;
       newlyAccepted = true;
 
+      // Remove from waitlist if user was waiting for a spot
+      await db
+        .delete(meetingWaitlist)
+        .where(and(eq(meetingWaitlist.meetingId, id), eq(meetingWaitlist.userId, user.id)));
+
       if (
         meeting.maxParticipants !== null &&
         acceptedCount >= meeting.maxParticipants
@@ -1046,22 +1115,32 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       .all();
 
     const acceptedCount = remainingRows.length;
-    if (
+    const reopenedFromFull =
       meeting.status === 'FULL' &&
-      (meeting.maxParticipants === null || acceptedCount < meeting.maxParticipants)
-    ) {
+      (meeting.maxParticipants === null || acceptedCount < meeting.maxParticipants);
+    if (reopenedFromFull) {
       await db.update(meetings).set({ status: 'OPEN' }).where(eq(meetings.id, id));
     }
 
     const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
-    const notifyTask = notifyCreatorOnLeave({
-      db,
-      emailService: c.get('emailService'),
-      meeting,
-      participantName: user.displayName,
-      acceptedCount,
-      appUrl,
-    });
+    const notifyTask = (async () => {
+      await notifyCreatorOnLeave({
+        db,
+        emailService: c.get('emailService'),
+        meeting,
+        participantName: user.displayName,
+        acceptedCount,
+        appUrl,
+      });
+      if (reopenedFromFull) {
+        await notifyWaitlistSpotOpen({
+          db,
+          emailService: c.get('emailService'),
+          meeting,
+          appUrl,
+        });
+      }
+    })();
 
     if (options.awaitNotifications) {
       await notifyTask;
@@ -1219,15 +1298,28 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       })
       .where(eq(meetings.id, id));
 
-    if (acceptedCount > 0) {
+    const reopenedFromFull = meeting.status === 'FULL' && nextStatus === 'OPEN';
+    if (acceptedCount > 0 || reopenedFromFull) {
       const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
-      const notifyTask = notifyParticipantsOnUpdate({
-        db,
-        emailService: c.get('emailService'),
-        meeting: updatedMeeting,
-        creatorName: user.displayName,
-        appUrl,
-      });
+      const notifyTask = (async () => {
+        if (acceptedCount > 0) {
+          await notifyParticipantsOnUpdate({
+            db,
+            emailService: c.get('emailService'),
+            meeting: updatedMeeting,
+            creatorName: user.displayName,
+            appUrl,
+          });
+        }
+        if (reopenedFromFull) {
+          await notifyWaitlistSpotOpen({
+            db,
+            emailService: c.get('emailService'),
+            meeting: updatedMeeting,
+            appUrl,
+          });
+        }
+      })();
 
       if (options.awaitNotifications) {
         await notifyTask;
@@ -1612,6 +1704,92 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         arrivalUpdatedAt: nextUpdatedAt,
       })
       .where(eq(meetingResponses.id, response.id));
+
+    const details = await buildMeetingDetails(db, id, user);
+    return c.json(details!, 200);
+  });
+
+  router.openapi(joinWaitlistRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const db = c.get('db');
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+    if (!meeting) {
+      return c.json({ error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' }, 404);
+    }
+
+    if (meeting.creatorId === user.id) {
+      return c.json(
+        { error: 'CREATOR_CANNOT_WAITLIST', message: 'Jesteś organizatorem tego spotkania.' },
+        400,
+      );
+    }
+
+    if (meeting.status !== 'FULL' || isMeetingArchived(meeting)) {
+      return c.json(
+        {
+          error: 'WAITLIST_NOT_AVAILABLE',
+          message: 'Lista rezerwowa jest dostępna tylko dla pełnych, aktywnych spotkań.',
+        },
+        400,
+      );
+    }
+
+    const blockedIds = await getBlockedUserIds(db, user.id);
+    if (blockedIds.has(meeting.creatorId)) {
+      return c.json(
+        { error: 'USER_BLOCKED', message: 'Nie możesz zapisać się z powodu blokady.' },
+        400,
+      );
+    }
+
+    const existingResponse = await db
+      .select({ decision: meetingResponses.decision })
+      .from(meetingResponses)
+      .where(and(eq(meetingResponses.meetingId, id), eq(meetingResponses.userId, user.id)))
+      .get();
+
+    if (existingResponse?.decision === 'ACCEPTED') {
+      return c.json(
+        { error: 'ALREADY_PARTICIPATING', message: 'Już bierzesz udział w tym spotkaniu.' },
+        400,
+      );
+    }
+
+    await db
+      .insert(meetingWaitlist)
+      .values({
+        id: crypto.randomUUID(),
+        meetingId: id,
+        userId: user.id,
+        createdAt: new Date().toISOString(),
+      })
+      .onConflictDoNothing();
+
+    const details = await buildMeetingDetails(db, id, user);
+    return c.json(details!, 200);
+  });
+
+  router.openapi(leaveWaitlistRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const db = c.get('db');
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+    if (!meeting) {
+      return c.json({ error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' }, 404);
+    }
+
+    await db
+      .delete(meetingWaitlist)
+      .where(and(eq(meetingWaitlist.meetingId, id), eq(meetingWaitlist.userId, user.id)));
 
     const details = await buildMeetingDetails(db, id, user);
     return c.json(details!, 200);

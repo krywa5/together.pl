@@ -320,3 +320,23 @@ export function useUpdateArrivalStatus() {
     },
   });
 }
+
+export function useJoinWaitlist() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (meetingId: string) => apiClient.joinWaitlist(meetingId),
+    onSuccess: (updated) => {
+      qc.setQueryData(queryKeys.meeting(updated.id), updated);
+    },
+  });
+}
+
+export function useLeaveWaitlist() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (meetingId: string) => apiClient.leaveWaitlist(meetingId),
+    onSuccess: (updated) => {
+      qc.setQueryData(queryKeys.meeting(updated.id), updated);
+    },
+  });
+}

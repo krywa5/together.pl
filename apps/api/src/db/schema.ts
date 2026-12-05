@@ -161,6 +161,24 @@ export const meetingEndorsements = sqliteTable(
   ],
 );
 
+export const meetingWaitlist = sqliteTable(
+  'meeting_waitlist',
+  {
+    id: text('id').primaryKey(),
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('meeting_waitlist_unique').on(table.meetingId, table.userId),
+    index('meeting_waitlist_meeting_idx').on(table.meetingId, table.createdAt),
+  ],
+);
+
 export const reports = sqliteTable(
   'reports',
   {
@@ -231,6 +249,7 @@ export const emailLogs = sqliteTable(
         'MEETING_UPDATED',
         'NEW_COMMENT',
         'MEETING_REMINDER',
+        'WAITLIST_SPOT_OPEN',
         'EMAIL_VERIFICATION',
         'PASSWORD_RESET',
       ],

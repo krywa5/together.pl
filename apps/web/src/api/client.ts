@@ -329,6 +329,20 @@ export const apiClient = {
     );
   },
 
+  joinWaitlist(meetingId: string): Promise<MeetingDetails> {
+    return request<MeetingDetails>(
+      `/api/v1/meetings/${encodeURIComponent(meetingId)}/waitlist`,
+      { method: 'POST' },
+    );
+  },
+
+  leaveWaitlist(meetingId: string): Promise<MeetingDetails> {
+    return request<MeetingDetails>(
+      `/api/v1/meetings/${encodeURIComponent(meetingId)}/waitlist`,
+      { method: 'DELETE' },
+    );
+  },
+
   listDevEmails(): Promise<{ emails: DevEmailLog[] }> {
     return request<{ emails: DevEmailLog[] }>('/api/v1/dev/emails');
   },

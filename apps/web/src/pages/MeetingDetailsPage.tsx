@@ -18,6 +18,8 @@ import {
 } from '@mantine/core';
 import {
   IconArrowLeft,
+  IconBellOff,
+  IconBellPlus,
   IconBrandGoogle,
   IconCalendarEvent,
   IconCalendarPlus,
@@ -55,7 +57,9 @@ import {
   useCreateMeetingComment,
   useCurrentUser,
   useEndorseParticipant,
+  useJoinWaitlist,
   useLeaveMeeting,
+  useLeaveWaitlist,
   useMeetingChat,
   useMeetingDetails,
   useRespondToMeeting,
@@ -85,6 +89,8 @@ export function MeetingDetailsPage() {
   const { data: chatData, isLoading: chatLoading } = useMeetingChat(meetingId, canAccessChat);
   const sendChat = useSendMeetingChat();
   const updateArrival = useUpdateArrivalStatus();
+  const joinWaitlist = useJoinWaitlist();
+  const leaveWaitlist = useLeaveWaitlist();
   const [reportTarget, setReportTarget] = useState<{
     targetType: 'MEETING' | 'COMMENT';
     targetId: string;
@@ -344,6 +350,12 @@ export function MeetingDetailsPage() {
                   </Badge>
                 )}
 
+                {meeting.waitlistCount > 0 && (
+                  <Badge color="indigo" variant="light" size="lg">
+                    Lista rezerwowa: {meeting.waitlistCount} os.
+                  </Badge>
+                )}
+
                 {meeting.status === 'CANCELLED' && (
                   <Badge color="red" size="lg">
                     Anulowane
@@ -592,6 +604,61 @@ export function MeetingDetailsPage() {
                       >
                         Akceptuj i dołącz
                       </Button>
+                      {meeting.status === 'FULL' && !meeting.isArchived && (
+                        <Button
+                          color={meeting.isOnWaitlist ? 'gray' : 'indigo'}
+                          variant={meeting.isOnWaitlist ? 'light' : 'filled'}
+                          size="md"
+                          leftSection={
+                            meeting.isOnWaitlist ? (
+                              <IconBellOff size={18} />
+                            ) : (
+                              <IconBellPlus size={18} />
+                            )
+                          }
+                          loading={joinWaitlist.isPending || leaveWaitlist.isPending}
+                          onClick={async () => {
+                            if (!user) {
+                              notifications.show({
+                                title: 'Wymagane konto',
+                                message: 'Zaloguj się, aby zapisać się na listę rezerwową.',
+                                color: 'blue',
+                              });
+                              void navigate({ to: '/login' });
+                              return;
+                            }
+                            try {
+                              if (meeting.isOnWaitlist) {
+                                await leaveWaitlist.mutateAsync(meeting.id);
+                                notifications.show({
+                                  title: 'Wypisano z listy rezerwowej',
+                                  message: 'Nie wyślemy powiadomienia o wolnym miejscu.',
+                                  color: 'gray',
+                                });
+                              } else {
+                                await joinWaitlist.mutateAsync(meeting.id);
+                                notifications.show({
+                                  title: 'Zapisano na listę rezerwową!',
+                                  message:
+                                    'Wyślemy Ci e-mail od razu, gdy zwolni się miejsce na to spotkanie.',
+                                  color: 'indigo',
+                                });
+                              }
+                            } catch (err) {
+                              notifications.show({
+                                title: 'Błąd',
+                                message:
+                                  err instanceof Error ? err.message : 'Spróbuj ponownie.',
+                                color: 'red',
+                              });
+                            }
+                          }}
+                        >
+                          {meeting.isOnWaitlist
+                            ? 'Wypisz z listy rezerwowej'
+                            : 'Powiadom, gdy zwolni się miejsce'}
+                        </Button>
+                      )}
                       <Button
                         color="gray"
                         variant="light"

@@ -1,4 +1,4 @@
-import { and, eq, gt, gte, isNotNull, isNull, lte, ne } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, isNotNull, isNull, lte, ne } from 'drizzle-orm';
 import {
   MAX_NOTIFICATION_RADIUS_KM,
   getBoundingBox,
@@ -6,7 +6,13 @@ import {
   isWithinRadiusKm,
 } from '@together/shared';
 import type { AppDb } from '../db/index.js';
-import { meetings, meetingResponses, users, type MeetingRow } from '../db/schema.js';
+import {
+  meetings,
+  meetingResponses,
+  meetingWaitlist,
+  users,
+  type MeetingRow,
+} from '../db/schema.js';
 import { getBlockedUserIds } from '../lib/blocks.js';
 import { parseNotificationCategories } from '../lib/jwt.js';
 import {
@@ -16,6 +22,7 @@ import {
   buildNewCommentEmail,
   buildParticipantJoinedEmail,
   buildParticipantLeftEmail,
+  buildWaitlistSpotOpenEmail,
   type EmailService,
 } from './email.js';
 
@@ -355,4 +362,46 @@ export async function sendUpcomingMeetingReminders(params: {
   }
 
   return { meetingsReminded, emailsSent };
+}
+
+export async function notifyWaitlistSpotOpen(params: {
+  db: AppDb;
+  emailService: EmailService;
+  meeting: MeetingRow;
+  appUrl: string;
+}): Promise<number> {
+  const { db, emailService, meeting, appUrl } = params;
+  const rows = await db
+    .select({
+      userId: users.id,
+      email: users.email,
+      displayName: users.displayName,
+    })
+    .from(meetingWaitlist)
+    .innerJoin(users, eq(meetingWaitlist.userId, users.id))
+    .where(eq(meetingWaitlist.meetingId, meeting.id))
+    .orderBy(asc(meetingWaitlist.createdAt))
+    .all();
+
+  if (rows.length === 0) return 0;
+
+  const blockedIds = await getBlockedUserIds(db, meeting.creatorId);
+  let sentCount = 0;
+
+  for (const person of rows) {
+    if (blockedIds.has(person.userId)) continue;
+    await emailService.send(
+      buildWaitlistSpotOpenEmail({
+        recipientEmail: person.email,
+        recipientName: person.displayName,
+        meetingId: meeting.id,
+        title: meeting.title,
+        locationName: meeting.locationName,
+        appUrl,
+      }),
+    );
+    sentCount += 1;
+  }
+
+  return sentCount;
 }

@@ -15,6 +15,7 @@ const emailLogSchema = z.object({
     'MEETING_UPDATED',
     'NEW_COMMENT',
     'MEETING_REMINDER',
+    'WAITLIST_SPOT_OPEN',
     'EMAIL_VERIFICATION',
     'PASSWORD_RESET',
   ]),

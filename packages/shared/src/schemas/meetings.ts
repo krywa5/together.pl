@@ -268,6 +268,8 @@ export const meetingDetailsSchema = meetingSummarySchema.extend({
   participants: z.array(participantSummarySchema),
   comments: z.array(meetingCommentSchema),
   myEndorsedUserIds: z.array(z.string()),
+  waitlistCount: z.number().int(),
+  isOnWaitlist: z.boolean(),
 });
 
 export const listMeetingsQuerySchema = z.object({
