@@ -33,6 +33,7 @@ import {
 } from '../api/hooks';
 import { MeetingCard } from '../components/MeetingCard';
 import { MeetingsMap } from '../components/MeetingsMap';
+import { showConfirmLeaveMeetingToast } from '../lib/confirmLeaveToast';
 
 type FilterTab = 'ALL' | 'NOW' | 'SCHEDULED' | 'ARCHIVED';
 
@@ -96,21 +97,27 @@ export function ExplorePage() {
     }
   };
 
-  const handleLeave = async (meetingId: string) => {
-    try {
-      await leaveMutation.mutateAsync(meetingId);
-      notifications.show({
-        title: 'Wypisano ze spotkania',
-        message: 'Organizator otrzymał powiadomienie e-mail.',
-        color: 'gray',
-      });
-    } catch (err) {
-      notifications.show({
-        title: 'Nie udało się wypisać',
-        message: err instanceof Error ? err.message : 'Spróbuj ponownie.',
-        color: 'red',
-      });
-    }
+  const handleLeave = (meetingId: string, meetingTitle?: string) => {
+    showConfirmLeaveMeetingToast({
+      meetingId,
+      meetingTitle,
+      onConfirm: async () => {
+        try {
+          await leaveMutation.mutateAsync(meetingId);
+          notifications.show({
+            title: 'Wypisano ze spotkania',
+            message: 'Organizator otrzymał powiadomienie e-mail.',
+            color: 'gray',
+          });
+        } catch (err) {
+          notifications.show({
+            title: 'Nie udało się wypisać',
+            message: err instanceof Error ? err.message : 'Spróbuj ponownie.',
+            color: 'red',
+          });
+        }
+      },
+    });
   };
 
   return (
@@ -269,7 +276,7 @@ export function ExplorePage() {
                       }
                       onAccept={(id) => void handleRespond(id, 'ACCEPTED')}
                       onReject={(id) => void handleRespond(id, 'REJECTED')}
-                      onLeave={(id) => void handleLeave(id)}
+                      onLeave={(id) => handleLeave(id, meeting.title)}
                     />
                   ))}
                 </Stack>

@@ -19,6 +19,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import { useCurrentUser, useLeaveMeeting, useMeetings } from '../api/hooks';
 import { MeetingCard } from '../components/MeetingCard';
+import { showConfirmLeaveMeetingToast } from '../lib/confirmLeaveToast';
 
 type TimeTab = 'all' | 'active' | 'archived';
 type RoleFilter = 'all' | 'creator' | 'participant';
@@ -35,21 +36,27 @@ export function MyMeetingsPage() {
   });
   const leaveMutation = useLeaveMeeting();
 
-  const handleLeave = async (meetingId: string) => {
-    try {
-      await leaveMutation.mutateAsync(meetingId);
-      notifications.show({
-        title: 'Wypisano ze spotkania',
-        message: 'Organizator został powiadomiony e-mailem.',
-        color: 'gray',
-      });
-    } catch (err) {
-      notifications.show({
-        title: 'Błąd',
-        message: err instanceof Error ? err.message : 'Nie udało się wypisać.',
-        color: 'red',
-      });
-    }
+  const handleLeave = (meetingId: string, meetingTitle?: string) => {
+    showConfirmLeaveMeetingToast({
+      meetingId,
+      meetingTitle,
+      onConfirm: async () => {
+        try {
+          await leaveMutation.mutateAsync(meetingId);
+          notifications.show({
+            title: 'Wypisano ze spotkania',
+            message: 'Organizator został powiadomiony e-mailem.',
+            color: 'gray',
+          });
+        } catch (err) {
+          notifications.show({
+            title: 'Błąd',
+            message: err instanceof Error ? err.message : 'Nie udało się wypisać.',
+            color: 'red',
+          });
+        }
+      },
+    });
   };
 
   if (userLoading) {
@@ -199,7 +206,7 @@ export function MyMeetingsPage() {
                     params: { meetingId: id },
                   })
                 }
-                onLeave={(id) => void handleLeave(id)}
+                onLeave={(id) => handleLeave(id, meeting.title)}
               />
             ))}
           </SimpleGrid>

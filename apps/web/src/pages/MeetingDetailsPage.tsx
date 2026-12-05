@@ -72,6 +72,7 @@ import { UserAvatar } from '../components/UserAvatar';
 import { MeetingChatSection } from '../features/meetings/MeetingChatSection';
 import { MeetingCommentsSection } from '../features/meetings/MeetingCommentsSection';
 import { buildGoogleCalendarUrl, downloadIcsFile } from '../lib/calendar';
+import { showConfirmLeaveMeetingToast } from '../lib/confirmLeaveToast';
 
 export function MeetingDetailsPage() {
   const { meetingId } = useParams({ from: '/meetings/$meetingId' });
@@ -155,21 +156,27 @@ export function MeetingDetailsPage() {
     void navigate({ to: '/' });
   };
 
-  const handleLeave = async () => {
-    try {
-      await leave.mutateAsync(meeting.id);
-      notifications.show({
-        title: 'Wypisano ze spotkania',
-        message: `Powiadomiliśmy ${meeting.creatorName} o Twojej rezygnacji.`,
-        color: 'gray',
-      });
-    } catch (err) {
-      notifications.show({
-        title: 'Błąd',
-        message: err instanceof Error ? err.message : 'Nie udało się wypisać ze spotkania.',
-        color: 'red',
-      });
-    }
+  const handleLeave = () => {
+    showConfirmLeaveMeetingToast({
+      meetingId: meeting.id,
+      meetingTitle: meeting.title,
+      onConfirm: async () => {
+        try {
+          await leave.mutateAsync(meeting.id);
+          notifications.show({
+            title: 'Wypisano ze spotkania',
+            message: `Powiadomiliśmy ${meeting.creatorName} o Twojej rezygnacji.`,
+            color: 'gray',
+          });
+        } catch (err) {
+          notifications.show({
+            title: 'Błąd',
+            message: err instanceof Error ? err.message : 'Nie udało się wypisać ze spotkania.',
+            color: 'red',
+          });
+        }
+      },
+    });
   };
 
   const formattedDate = new Intl.DateTimeFormat('pl-PL', {
@@ -586,7 +593,7 @@ export function MeetingDetailsPage() {
                           size="md"
                           leftSection={<IconLogout2 size={18} />}
                           loading={leave.isPending}
-                          onClick={() => void handleLeave()}
+                          onClick={handleLeave}
                         >
                           Wypisz się ze spotkania
                         </Button>
