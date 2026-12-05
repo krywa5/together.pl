@@ -39,7 +39,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AppShell header={{ height: 68 }} padding="md">
+    <AppShell header={{ height: 68 }} footer={{ height: 44 }} padding="md">
       <AppShell.Header
         style={{
           borderBottom: '1px solid var(--mantine-color-gray-2)',
@@ -156,6 +156,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <AppShell.Main>
         <Container size="xl">{children}</Container>
       </AppShell.Main>
+
+      <AppShell.Footer
+        style={{
+          borderTop: '1px solid var(--mantine-color-gray-2)',
+          backgroundColor: '#ffffff',
+        }}
+      >
+        <Container size="xl" h="100%">
+          <Group h="100%" justify="center" align="center">
+            <Text size="xs" c="dimmed">
+              © by Krystian Wasilewski {new Date().getFullYear()}
+            </Text>
+          </Group>
+        </Container>
+      </AppShell.Footer>
     </AppShell>
   );
 }

@@ -31,7 +31,7 @@ export function MeetingsMap({
   meetings,
   homeLocation,
   onSelectMeeting,
-  height = 'calc(100vh - 150px)',
+  height = 'calc(100vh - 196px)',
 }: MeetingsMapProps) {
   const firstMeeting = meetings[0];
   const center: [number, number] = homeLocation

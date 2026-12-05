@@ -118,7 +118,7 @@ export function ExplorePage() {
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, md: 5 }}>
-          <Stack gap="sm" h="calc(100vh - 150px)">
+          <Stack gap="sm" h="calc(100vh - 196px)">
             <Group justify="space-between" align="center">
               <div>
                 <Title order={3}>Spotkania w okolicy</Title>
