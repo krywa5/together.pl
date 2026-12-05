@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  Anchor,
   AppShell,
   Button,
   Container,
@@ -155,10 +156,22 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       <AppShell.Footer>
         <Container size="xl" h="100%">
-          <Group h="100%" justify="center" align="center">
+          <Group h="100%" justify="center" align="center" gap="md">
             <Text size="xs" c="dimmed">
               © by Krystian Wasilewski {new Date().getFullYear()}
             </Text>
+            <Text size="xs" c="dimmed">
+              ·
+            </Text>
+            <Anchor component={Link} to="/privacy" size="xs" c="dimmed">
+              Polityka prywatności
+            </Anchor>
+            <Text size="xs" c="dimmed">
+              ·
+            </Text>
+            <Anchor component={Link} to="/terms" size="xs" c="dimmed">
+              Warunki korzystania
+            </Anchor>
           </Group>
         </Container>
       </AppShell.Footer>

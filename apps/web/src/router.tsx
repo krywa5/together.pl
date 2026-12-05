@@ -18,6 +18,8 @@ import { RegisterPage } from './pages/RegisterPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
+import { TermsOfServicePage } from './pages/TermsOfServicePage';
 
 const rootRoute = createRootRoute({
   component: () => (
@@ -115,6 +117,18 @@ const verifyEmailRoute = createRoute({
   component: VerifyEmailPage,
 });
 
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/privacy',
+  component: PrivacyPolicyPage,
+});
+
+const termsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/terms',
+  component: TermsOfServicePage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   myMeetingsRoute,
@@ -129,6 +143,8 @@ const routeTree = rootRoute.addChildren([
   forgotPasswordRoute,
   resetPasswordRoute,
   verifyEmailRoute,
+  privacyRoute,
+  termsRoute,
 ]);
 
 export const router = createRouter({ routeTree });
