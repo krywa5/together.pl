@@ -115,14 +115,24 @@ export const PushNotificationsCard: React.FC = () => {
   const handleTest = async () => {
     try {
       const res = await testPushMutation.mutateAsync();
-      notifications.show({
-        title: res.delivered > 0 ? 'Wysłano testowe powiadomienie' : 'Brak aktywnych urządzeń',
-        message:
-          res.delivered > 0
-            ? `Powiadomienie zostało wysłane na ${res.delivered} ${res.delivered === 1 ? 'urządzenie' : 'urządzenia'}.`
-            : 'Nie udało się dostarczyć powiadomienia. Spróbuj włączyć Push ponownie.',
-        color: res.delivered > 0 ? 'teal' : 'yellow',
-      });
+      if (res.delivered > 0) {
+        notifications.show({
+          title: 'Wysłano testowe powiadomienie',
+          message: `Powiadomienie zostało wysłane na ${res.delivered} ${res.delivered === 1 ? 'urządzenie' : 'urządzenia'}.`,
+          color: 'teal',
+        });
+      } else {
+        if (res.removed > 0) {
+          setBrowserSubscribed(false);
+        }
+        notifications.show({
+          title: 'Nie udało się dostarczyć powiadomienia',
+          message:
+            res.errors?.[0] ??
+            'Brak aktywnej subskrypcji na serwerze. Spróbuj wyłączyć i ponownie włączyć Push.',
+          color: 'yellow',
+        });
+      }
     } catch (err) {
       notifications.show({
         title: 'Nie udało się wysłać testu',
@@ -135,6 +145,8 @@ export const PushNotificationsCard: React.FC = () => {
   const isWorking =
     busy || subscribeMutation.isPending || unsubscribeMutation.isPending || isLoading;
 
+  const isActiveOnDevice = browserSubscribed && (config?.subscriptionCount ?? 0) > 0;
+
   return (
     <Card p={{ base: 'md', sm: 'xl' }} shadow="sm" withBorder>
       <Stack gap="md">
@@ -142,7 +154,7 @@ export const PushNotificationsCard: React.FC = () => {
           <div>
             <Group gap="xs" wrap="wrap">
               <Title order={3}>Powiadomienia Push na telefonie</Title>
-              {browserSubscribed ? (
+              {isActiveOnDevice ? (
                 <Badge color="teal" variant="light" leftSection={<IconBellRinging size={12} />}>
                   Aktywne na tym urządzeniu
                 </Badge>
@@ -188,7 +200,7 @@ export const PushNotificationsCard: React.FC = () => {
           </Alert>
         ) : (
           <Group gap="xs" wrap="wrap">
-            {browserSubscribed ? (
+            {isActiveOnDevice ? (
               <>
                 <Button
                   variant="light"

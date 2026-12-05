@@ -15,6 +15,7 @@ export interface PushDeliveryResult {
   attempted: number;
   delivered: number;
   removed: number;
+  errors: string[];
 }
 
 export interface PushService {
@@ -120,7 +121,6 @@ export async function buildVapidAuthorizationHeader(params: {
       x,
       y,
       d: privateKey,
-      ext: true,
     },
     { name: 'ECDSA', namedCurve: 'P-256' },
     false,
@@ -281,7 +281,7 @@ export class NoopPushService implements PushService {
   readonly publicKey = null;
 
   async sendToUsers(): Promise<PushDeliveryResult> {
-    return { attempted: 0, delivered: 0, removed: 0 };
+    return { attempted: 0, delivered: 0, removed: 0, errors: [] };
   }
 }
 
@@ -293,13 +293,13 @@ export class WebPushService implements PushService {
     public readonly publicKey: string,
     private readonly privateKey: string,
     private readonly subject: string,
-    private readonly fetchImpl: typeof fetch = fetch,
+    private readonly fetchImpl?: typeof fetch,
   ) {}
 
   async sendToUsers(userIds: string[], payload: PushPayload): Promise<PushDeliveryResult> {
     const uniqueUserIds = Array.from(new Set(userIds.filter(Boolean)));
     if (uniqueUserIds.length === 0) {
-      return { attempted: 0, delivered: 0, removed: 0 };
+      return { attempted: 0, delivered: 0, removed: 0, errors: [] };
     }
 
     const subscriptions = await this.db
@@ -309,7 +309,7 @@ export class WebPushService implements PushService {
       .all();
 
     if (subscriptions.length === 0) {
-      return { attempted: 0, delivered: 0, removed: 0 };
+      return { attempted: 0, delivered: 0, removed: 0, errors: [] };
     }
 
     const jsonPayload = JSON.stringify({
@@ -321,6 +321,7 @@ export class WebPushService implements PushService {
 
     let delivered = 0;
     let removed = 0;
+    const errors: string[] = [];
 
     await Promise.all(
       subscriptions.map(async (sub) => {
@@ -339,7 +340,7 @@ export class WebPushService implements PushService {
             }),
           ]);
 
-          const response = await this.fetchImpl(sub.endpoint, {
+          const init: RequestInit = {
             method: 'POST',
             headers: {
               Authorization: authorization,
@@ -349,19 +350,29 @@ export class WebPushService implements PushService {
               Urgency: payload.urgency ?? 'normal',
             },
             body: toArrayBuffer(body),
-          });
+          };
+
+          // Always invoke fetch without binding `this` to WebPushService
+          // (Cloudflare Workers throws TypeError: Illegal invocation otherwise).
+          const response = this.fetchImpl
+            ? await this.fetchImpl.call(undefined, sub.endpoint, init)
+            : await fetch(sub.endpoint, init);
 
           if (response.status >= 200 && response.status < 300) {
             delivered += 1;
           } else if (response.status === 404 || response.status === 410) {
             await this.db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, sub.id));
             removed += 1;
+            errors.push(`Subskrypcja wygasła (HTTP ${response.status}) i została usunięta.`);
           } else {
-            console.warn(
-              `[web-push] Push endpoint returned ${response.status} for subscription ${sub.id}`,
-            );
+            const detail = (await response.text().catch(() => '')).trim().slice(0, 180);
+            const msg = `Serwer Push zwrócił HTTP ${response.status}${detail ? `: ${detail}` : ''}`;
+            errors.push(msg);
+            console.warn(`[web-push] ${msg} (subscription ${sub.id})`);
           }
         } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          errors.push(msg);
           console.error(`[web-push] Failed sending push to subscription ${sub.id}:`, err);
         }
       }),
@@ -371,20 +382,24 @@ export class WebPushService implements PushService {
       attempted: subscriptions.length,
       delivered,
       removed,
+      errors,
     };
   }
 }
 
 export function createPushService(env: Env, db: AppDb): PushService {
-  const publicKey = env.VAPID_PUBLIC_KEY?.trim();
-  const privateKey = env.VAPID_PRIVATE_KEY?.trim();
+  const publicKey = env.VAPID_PUBLIC_KEY?.trim().replace(/=+$/g, '');
+  const privateKey = env.VAPID_PRIVATE_KEY?.trim().replace(/=+$/g, '');
   if (!publicKey || !privateKey) {
     return new NoopPushService();
   }
 
-  const subject =
+  let subject =
     env.VAPID_SUBJECT?.trim() ||
     (env.GMAIL_USER ? `mailto:${env.GMAIL_USER.trim()}` : 'mailto:contact@together.pl');
+  if (!subject.startsWith('mailto:') && !subject.startsWith('https://')) {
+    subject = subject.includes('@') ? `mailto:${subject}` : 'mailto:contact@together.pl';
+  }
 
   return new WebPushService(db, publicKey, privateKey, subject);
 }

@@ -222,10 +222,15 @@ describe('Web Push RFC 8291 & VAPID RFC 8292', () => {
     const db = createDb(d1);
     const vapid = await generateVapidKeyPair();
 
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValueOnce(new Response(null, { status: 201 }))
-      .mockResolvedValueOnce(new Response(null, { status: 410 }));
+    let callCount = 0;
+    const fetchMock = vi.fn(function (this: unknown) {
+      // Simulate Cloudflare Workers workerd strict `this` check on global fetch
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError('Illegal invocation');
+      }
+      callCount += 1;
+      return Promise.resolve(new Response(null, { status: callCount === 1 ? 201 : 410 }));
+    }) as unknown as typeof fetch;
 
     const pushService = new WebPushService(
       db,
@@ -316,7 +321,7 @@ describe('Web Push RFC 8291 & VAPID RFC 8292', () => {
       env,
     );
     expect(testRes1.status).toBe(200);
-    expect(await testRes1.json()).toEqual({ attempted: 1, delivered: 1, removed: 0 });
+    expect(await testRes1.json()).toEqual({ attempted: 1, delivered: 1, removed: 0, errors: [] });
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     // Second test push gets 410 Gone -> automatically prunes subscription
@@ -326,7 +331,16 @@ describe('Web Push RFC 8291 & VAPID RFC 8292', () => {
       env,
     );
     expect(testRes2.status).toBe(200);
-    expect(await testRes2.json()).toEqual({ attempted: 1, delivered: 0, removed: 1 });
+    const body2 = (await testRes2.json()) as {
+      attempted: number;
+      delivered: number;
+      removed: number;
+      errors?: string[];
+    };
+    expect(body2.attempted).toBe(1);
+    expect(body2.delivered).toBe(0);
+    expect(body2.removed).toBe(1);
+    expect(body2.errors?.length).toBe(1);
 
     const remaining = await db
       .select()

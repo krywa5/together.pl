@@ -85,6 +85,14 @@ export const getCurrentPushSubscription = async (): Promise<PushSubscription | n
   return reg.pushManager.getSubscription();
 };
 
+const bytesEqual = (a: Uint8Array, b: Uint8Array): boolean => {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+};
+
 export const subscribeBrowserToWebPush = async (
   vapidPublicKey: string,
 ): Promise<{ endpoint: string; p256dh: string; auth: string }> => {
@@ -100,11 +108,22 @@ export const subscribeBrowserToWebPush = async (
   }
 
   const reg = await navigator.serviceWorker.ready;
+  const expectedServerKey = urlBase64ToUint8Array(vapidPublicKey);
   let subscription = await reg.pushManager.getSubscription();
+
+  // If an old subscription exists with a different VAPID public key, recreate it cleanly.
+  if (subscription?.options?.applicationServerKey) {
+    const existingKey = new Uint8Array(subscription.options.applicationServerKey);
+    if (!bytesEqual(existingKey, expectedServerKey)) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+  }
+
   if (!subscription) {
     subscription = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      applicationServerKey: expectedServerKey,
     });
   }
 

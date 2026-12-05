@@ -20,6 +20,7 @@ export const pushTestResponseSchema = z.object({
   attempted: z.number().int().nonnegative(),
   delivered: z.number().int().nonnegative(),
   removed: z.number().int().nonnegative(),
+  errors: z.array(z.string()).optional(),
 });
 
 export type PushSubscriptionInput = z.infer<typeof pushSubscriptionInputSchema>;
