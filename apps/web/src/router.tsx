@@ -12,6 +12,7 @@ import { EditMeetingPage } from './pages/EditMeetingPage';
 import { MeetingDetailsPage } from './pages/MeetingDetailsPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { UserSettingsPage } from './pages/UserSettingsPage';
+import { PublicProfilePage } from './pages/PublicProfilePage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -68,6 +69,12 @@ const userSettingsRoute = createRoute({
   component: UserSettingsPage,
 });
 
+const publicProfileRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/users/$userId',
+  component: PublicProfilePage,
+});
+
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/login',
@@ -112,6 +119,7 @@ const routeTree = rootRoute.addChildren([
   editMeetingRoute,
   settingsRoute,
   userSettingsRoute,
+  publicProfileRoute,
   loginRoute,
   registerRoute,
   forgotPasswordRoute,

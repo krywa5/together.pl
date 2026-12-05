@@ -1,5 +1,14 @@
 import { useEffect } from 'react';
-import { Alert, Button, SimpleGrid, Stack, TextInput } from '@mantine/core';
+import {
+  Alert,
+  Button,
+  NumberInput,
+  SimpleGrid,
+  Stack,
+  TagsInput,
+  Textarea,
+  TextInput,
+} from '@mantine/core';
 import { IconAlertCircle, IconDeviceFloppy, IconLock } from '@tabler/icons-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
@@ -17,6 +26,9 @@ export interface ProfileSettingsFormProps {
     lastName: string;
     nickname: string | null;
     displayNameMode: DisplayNameMode;
+    bio?: string;
+    interests?: string[];
+    age?: number | null;
   };
   onSubmit: (values: UpdateProfileInput) => void | Promise<void>;
   isSubmitting?: boolean;
@@ -44,6 +56,9 @@ export function ProfileSettingsForm({
       lastName: initialValues.lastName,
       nickname: initialValues.nickname ?? '',
       displayNameMode: initialValues.displayNameMode,
+      bio: initialValues.bio ?? '',
+      interests: initialValues.interests ?? [],
+      age: initialValues.age ?? null,
     },
   });
 
@@ -126,6 +141,56 @@ export function ProfileSettingsForm({
             />
           )}
         />
+
+        <Textarea
+          label="O mnie (opcjonalnie)"
+          placeholder="Napisz kilka słów o sobie — co lubisz robić, na jakie spotkania masz ochotę..."
+          minRows={2}
+          autosize
+          error={errors.bio?.message}
+          {...register('bio')}
+        />
+
+        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+          <Controller
+            name="interests"
+            control={control}
+            render={({ field }) => (
+              <TagsInput
+                label="Zainteresowania (opcjonalnie)"
+                placeholder="Wpisz i naciśnij Enter (np. spacery, kawa, bieganie)"
+                maxTags={10}
+                value={field.value ?? []}
+                onChange={field.onChange}
+                error={errors.interests?.message}
+              />
+            )}
+          />
+
+          <Controller
+            name="age"
+            control={control}
+            render={({ field }) => (
+              <NumberInput
+                label="Wiek (opcjonalnie)"
+                placeholder="np. 24"
+                min={13}
+                max={120}
+                allowDecimal={false}
+                value={field.value ?? ''}
+                onChange={(val) => {
+                  if (val === '' || val === null || val === undefined) {
+                    field.onChange(null);
+                    return;
+                  }
+                  const parsed = typeof val === 'number' ? val : Number(val);
+                  field.onChange(Number.isNaN(parsed) ? null : parsed);
+                }}
+                error={errors.age?.message}
+              />
+            )}
+          />
+        </SimpleGrid>
 
         <Button
           type="submit"

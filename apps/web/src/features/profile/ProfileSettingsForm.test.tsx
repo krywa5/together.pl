@@ -52,6 +52,9 @@ describe('ProfileSettingsForm', () => {
       lastName: 'Kowalski',
       nickname: 'Krisu',
       displayNameMode: 'FIRST_NAME_AND_NICKNAME',
+      bio: '',
+      interests: [],
+      age: null,
     });
   });
 });

@@ -17,6 +17,7 @@ import { apiClient, type ListMeetingsParams } from './client';
 
 export const queryKeys = {
   me: ['auth', 'me'] as const,
+  publicProfile: (userId: string) => ['users', 'profile', userId] as const,
   meetings: (params: ListMeetingsParams) => ['meetings', 'list', params] as const,
   meeting: (id: string) => ['meetings', 'detail', id] as const,
 };
@@ -129,6 +130,14 @@ export function useDeleteAvatar() {
 export function useChangePassword() {
   return useMutation({
     mutationFn: (input: ChangePasswordInput) => apiClient.changePassword(input),
+  });
+}
+
+export function usePublicProfile(userId: string) {
+  return useQuery({
+    queryKey: queryKeys.publicProfile(userId),
+    queryFn: () => apiClient.getPublicProfile(userId),
+    enabled: Boolean(userId),
   });
 }
 

@@ -11,6 +11,7 @@ import type {
   MeetingDetails,
   MeetingMode,
   MeetingSummary,
+  PublicUserProfile,
   RegisterInput,
   ResetPasswordInput,
   UpdateMeetingInput,
@@ -182,6 +183,10 @@ export const apiClient = {
     return request<UserProfile>('/api/v1/users/me/avatar', {
       method: 'DELETE',
     });
+  },
+
+  getPublicProfile(userId: string): Promise<PublicUserProfile> {
+    return request<PublicUserProfile>(`/api/v1/users/${encodeURIComponent(userId)}/profile`);
   },
 
   listMeetings(params: ListMeetingsParams = {}): Promise<{ meetings: MeetingSummary[] }> {

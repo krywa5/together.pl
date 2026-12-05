@@ -180,6 +180,9 @@ export function UserSettingsPage() {
                 lastName: user.lastName,
                 nickname: user.nickname,
                 displayNameMode: user.displayNameMode,
+                bio: user.bio,
+                interests: user.interests,
+                age: user.age,
               }}
               onSubmit={handleProfileSubmit}
               isSubmitting={updateProfile.isPending}

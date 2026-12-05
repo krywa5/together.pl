@@ -1,16 +1,17 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import {
   changePasswordSchema,
   formatUserDisplayName,
+  publicUserProfileSchema,
   updateProfileSchema,
   uploadAvatarSchema,
   userProfileSchema,
 } from '@together/shared';
-import { users } from '../db/schema.js';
-import { decodeAvatarDataUrl } from '../lib/avatar.js';
+import { meetingResponses, meetings, users } from '../db/schema.js';
+import { buildAvatarUrl, decodeAvatarDataUrl } from '../lib/avatar.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
-import { requireAuthMiddleware, toUserProfile } from '../lib/jwt.js';
+import { parseStringList, requireAuthMiddleware, toUserProfile } from '../lib/jwt.js';
 import type { AppBindings } from '../types.js';
 
 const errorSchema = z.object({
@@ -22,7 +23,7 @@ const updateProfileRoute = createRoute({
   method: 'patch',
   path: '/me/profile',
   tags: ['Profile'],
-  summary: 'Aktualizacja imienia lub pseudonimu (adres e-mail jest niezmienialny)',
+  summary: 'Aktualizacja danych profilu (imię, nazwisko, pseudonim, bio, zainteresowania, wiek)',
   middleware: [requireAuthMiddleware],
   request: {
     body: {
@@ -74,7 +75,7 @@ const uploadAvatarRoute = createRoute({
   method: 'put',
   path: '/me/avatar',
   tags: ['Profile'],
-  summary: 'Wgranie własnego awatara (PNG / JPEG / WebP jako data URL, przeskalowany po stronie klienta)',
+  summary: 'Wgranie własnego awatara (PNG / JPEG / WebP jako data URL)',
   middleware: [requireAuthMiddleware],
   request: {
     body: {
@@ -116,6 +117,26 @@ const deleteAvatarRoute = createRoute({
   },
 });
 
+const publicProfileRoute = createRoute({
+  method: 'get',
+  path: '/{id}/profile',
+  tags: ['Profile'],
+  summary: 'Publiczny profil użytkownika (bio, zainteresowania, wiek, statystyki spotkań)',
+  request: {
+    params: z.object({ id: z.string().min(1) }),
+  },
+  responses: {
+    200: {
+      description: 'Publiczny profil użytkownika',
+      content: { 'application/json': { schema: publicUserProfileSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono użytkownika',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
 export function createProfileRouter() {
   const router = new OpenAPIHono<AppBindings>();
 
@@ -148,6 +169,9 @@ export function createProfileRouter() {
         nickname,
         displayNameMode: body.displayNameMode,
         displayName,
+        bio: body.bio ?? '',
+        interests: JSON.stringify(body.interests ?? []),
+        age: body.age ?? null,
         updatedAt: new Date().toISOString(),
       })
       .where(eq(users.id, user.id));
@@ -245,6 +269,55 @@ export function createProfileRouter() {
       return c.json({ error: 'UNAUTHORIZED', message: 'Nie znaleziono użytkownika.' }, 401);
     }
     return c.json(profile, 200);
+  });
+
+  router.openapi(publicProfileRoute, async (c) => {
+    const { id } = c.req.valid('param');
+    const db = c.get('db');
+    const row = await db.select().from(users).where(eq(users.id, id)).get();
+    if (!row) {
+      return c.json({ error: 'NOT_FOUND', message: 'Nie znaleziono użytkownika.' }, 404);
+    }
+
+    const hosted = await db
+      .select({ id: meetings.id })
+      .from(meetings)
+      .where(and(eq(meetings.creatorId, id), ne(meetings.status, 'CANCELLED')))
+      .all();
+
+    const attended = await db
+      .select({ id: meetingResponses.id })
+      .from(meetingResponses)
+      .where(
+        and(
+          eq(meetingResponses.userId, id),
+          eq(meetingResponses.decision, 'ACCEPTED'),
+        ),
+      )
+      .all();
+
+    const badges: string[] = [];
+    if (row.emailVerified) badges.push('Zweryfikowany e-mail');
+    if (hosted.length >= 3) badges.push('Aktywny organizator');
+    if (attended.length >= 3) badges.push('Stały bywalec');
+
+    return c.json(
+      {
+        id: row.id,
+        displayName: row.displayName,
+        avatarUrl: buildAvatarUrl(row.id, row.avatarUpdatedAt),
+        bio: row.bio ?? '',
+        interests: parseStringList(row.interests),
+        age: row.age ?? null,
+        emailVerified: Boolean(row.emailVerified),
+        hostedCount: hosted.length,
+        attendedCount: attended.length,
+        endorsementsCount: 0,
+        badges,
+        createdAt: row.createdAt,
+      },
+      200,
+    );
   });
 
   // Public avatar image endpoint (binary). The URL is versioned (?v=...), so it is cached forever.

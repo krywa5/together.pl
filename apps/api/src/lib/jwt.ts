@@ -27,6 +27,17 @@ export function parseNotificationCategories(raw: string | null | undefined): Mee
   }
 }
 
+export function parseStringList(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
 export function toUserProfile(row: UserRow): UserProfile {
   return {
     id: row.id,
@@ -38,6 +49,9 @@ export function toUserProfile(row: UserRow): UserProfile {
     displayNameMode: row.displayNameMode,
     displayName: row.displayName,
     avatarUrl: buildAvatarUrl(row.id, row.avatarUpdatedAt),
+    bio: row.bio ?? '',
+    interests: parseStringList(row.interests),
+    age: row.age ?? null,
     notificationsEnabled: Boolean(row.notificationsEnabled),
     notificationRadiusKm: row.notificationRadiusKm,
     notificationCategories: parseNotificationCategories(row.notificationCategories),

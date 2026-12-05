@@ -89,8 +89,41 @@ export const updateProfileSchema = z
     lastName: lastNameSchema,
     nickname: optionalNicknameSchema,
     displayNameMode: displayNameModeSchema,
+    bio: z
+      .string()
+      .trim()
+      .max(300, 'Opis „O mnie” może mieć maksymalnie 300 znaków')
+      .default(''),
+    interests: z
+      .array(z.string().trim().min(1).max(30))
+      .max(10, 'Możesz wybrać maksymalnie 10 zainteresowań')
+      .default([]),
+    age: z
+      .number()
+      .int('Wiek musi być liczbą całkowitą')
+      .min(13, 'Minimalny wiek to 13 lat')
+      .max(120, 'Nieprawidłowy wiek')
+      .nullable()
+      .optional(),
   })
   .superRefine(validateNicknameModeDependency);
+
+export const publicUserProfileSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  avatarUrl: z.string().nullable(),
+  bio: z.string(),
+  interests: z.array(z.string()),
+  age: z.number().int().nullable(),
+  emailVerified: z.boolean(),
+  hostedCount: z.number().int(),
+  attendedCount: z.number().int(),
+  endorsementsCount: z.number().int(),
+  badges: z.array(z.string()),
+  createdAt: z.string(),
+});
+
+export type PublicUserProfile = z.infer<typeof publicUserProfileSchema>;
 
 export const changePasswordSchema = z
   .object({

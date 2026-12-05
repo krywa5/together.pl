@@ -1004,4 +1004,49 @@ describe('together.pl API integration tests', () => {
     });
     expect(newLogin.status).toBe(200);
   });
+
+  it('exposes public user profile with bio, interests, age, and meeting stats', async () => {
+    const u = await registerUser('public@together.pl', 'Julia');
+    await apiRequest('/api/v1/users/me/profile', {
+      method: 'PATCH',
+      token: u.token,
+      body: JSON.stringify({
+        firstName: 'Julia',
+        lastName: 'Kowalska',
+        nickname: 'Julka',
+        displayNameMode: 'FIRST_NAME_AND_NICKNAME',
+        bio: 'Lubię spacery i dobrą kawę.',
+        interests: ['spacery', 'kawa', 'planszówki'],
+        age: 24,
+      }),
+    });
+
+    await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: u.token,
+      body: JSON.stringify({
+        title: 'Kawa na starówce',
+        mode: 'NOW',
+        category: 'COFFEE',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Stare Miasto',
+      }),
+    });
+
+    const pubRes = await apiRequest(`/api/v1/users/${u.user.id}/profile`);
+    expect(pubRes.status).toBe(200);
+    const pub = (await pubRes.json()) as {
+      displayName: string;
+      bio: string;
+      interests: string[];
+      age: number;
+      hostedCount: number;
+    };
+    expect(pub.displayName).toBe('Julia (Julka)');
+    expect(pub.bio).toBe('Lubię spacery i dobrą kawę.');
+    expect(pub.interests).toEqual(['spacery', 'kawa', 'planszówki']);
+    expect(pub.age).toBe(24);
+    expect(pub.hostedCount).toBe(1);
+  });
 });

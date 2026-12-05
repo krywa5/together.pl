@@ -1,5 +1,6 @@
 import {
   Alert,
+  Anchor,
   Badge,
   Button,
   Card,
@@ -294,7 +295,22 @@ export function MeetingDetailsPage() {
               <Group gap={6} mt={4}>
                 <IconMapPin size={16} color="var(--mantine-color-teal-6)" />
                 <Text c="dimmed" size="sm">
-                  {meeting.locationName} · organizator: <strong>{meeting.creatorName}</strong>
+                  {meeting.locationName} · organizator:{' '}
+                  <Anchor
+                    component="button"
+                    type="button"
+                    size="sm"
+                    fw={700}
+                    c="teal.6"
+                    onClick={() =>
+                      void navigate({
+                        to: '/users/$userId',
+                        params: { userId: meeting.creatorId },
+                      })
+                    }
+                  >
+                    {meeting.creatorName}
+                  </Anchor>
                 </Text>
               </Group>
             </div>
@@ -321,6 +337,13 @@ export function MeetingDetailsPage() {
                       size="lg"
                       variant="light"
                       color="teal"
+                      style={{ cursor: 'pointer' }}
+                      onClick={() =>
+                        void navigate({
+                          to: '/users/$userId',
+                          params: { userId: p.userId },
+                        })
+                      }
                       leftSection={
                         <UserAvatar
                           name={p.displayName}
@@ -430,6 +453,9 @@ export function MeetingDetailsPage() {
               isSubmitting={createComment.isPending}
               serverError={createComment.error?.message ?? null}
               onLoginClick={() => void navigate({ to: '/login' })}
+              onAuthorClick={(userId) =>
+                void navigate({ to: '/users/$userId', params: { userId } })
+              }
               onAddComment={async (values) => {
                 await createComment.mutateAsync({
                   meetingId: meeting.id,

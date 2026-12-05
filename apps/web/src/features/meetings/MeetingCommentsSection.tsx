@@ -30,6 +30,7 @@ export interface MeetingCommentsSectionProps {
   isAuthenticated: boolean;
   onAddComment: (values: CreateMeetingCommentInput) => void | Promise<void>;
   onLoginClick?: () => void;
+  onAuthorClick?: (userId: string) => void;
   isSubmitting?: boolean;
   serverError?: string | null;
 }
@@ -52,6 +53,7 @@ export function MeetingCommentsSection({
   isAuthenticated,
   onAddComment,
   onLoginClick,
+  onAuthorClick,
   isSubmitting = false,
   serverError = null,
 }: MeetingCommentsSectionProps) {
@@ -115,7 +117,12 @@ export function MeetingCommentsSection({
                       }
                     />
 
-                    <Text fw={600} size="sm">
+                    <Text
+                      fw={600}
+                      size="sm"
+                      style={{ cursor: onAuthorClick ? 'pointer' : undefined }}
+                      onClick={() => onAuthorClick?.(comment.authorId)}
+                    >
                       {comment.authorName}
                     </Text>
 
