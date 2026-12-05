@@ -29,11 +29,11 @@ import type {
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 
 /** Resolves API-relative URLs (e.g. avatar URLs returned by the API) against the API base URL. */
-export function resolveApiUrl(path: string | null | undefined): string | null {
+export const resolveApiUrl = (path: string | null | undefined): string | null => {
   if (!path) return null;
   if (/^(https?:|data:|blob:)/.test(path)) return path;
   return `${API_BASE_URL}${path}`;
-}
+};
 
 export class ApiError extends Error {
   constructor(
@@ -46,7 +46,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+const request = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
@@ -72,7 +72,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   return data as T;
-}
+};
 
 export interface ListMeetingsParams {
   lat?: number;

@@ -20,11 +20,11 @@ export interface ScreenPoint {
  * of an existing cluster's centroid. Pure & deterministic so it can be unit-tested
  * without a live Leaflet DOM.
  */
-export function clusterGeoItems<T extends GeoItem & { id: string }>(
+export const clusterGeoItems = <T extends GeoItem & { id: string }>(
   items: readonly T[],
   project: (lat: number, lng: number) => ScreenPoint,
   radiusPx = 48,
-): PointCluster<T>[] {
+): PointCluster<T>[] => {
   const radiusSq = radiusPx * radiusPx;
   const internal: Array<{
     sumLat: number;
@@ -71,4 +71,4 @@ export function clusterGeoItems<T extends GeoItem & { id: string }>(
     lng: c.sumLng / c.items.length,
     items: c.items,
   }));
-}
+};

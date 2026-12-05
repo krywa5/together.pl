@@ -24,14 +24,14 @@ export interface LocationPickerMapProps {
 
 const DEFAULT_CENTER: [number, number] = [52.2297, 21.0122]; // Warszawa
 
-function createPinIcon(variant: 'now' | 'scheduled' | 'home') {
+const createPinIcon = (variant: 'now' | 'scheduled' | 'home') => {
   return L.divIcon({
     className: '',
     html: `<div class="together-pin together-pin--${variant}"><div class="together-pin__dot"></div></div>`,
     iconSize: [34, 34],
     iconAnchor: [17, 34],
   });
-}
+};
 
 const MapClickHandler: React.FC<{ onPick: (lat: number, lng: number) => void }> = ({ onPick }) => {
   useMapEvents({

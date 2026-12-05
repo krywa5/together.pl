@@ -42,7 +42,7 @@ export interface MeetingCommentsSectionProps {
   serverError?: string | null;
 }
 
-function formatCommentDatePl(iso: string): string {
+const formatCommentDatePl = (iso: string): string => {
   try {
     return new Intl.DateTimeFormat('pl-PL', {
       day: 'numeric',
@@ -53,7 +53,7 @@ function formatCommentDatePl(iso: string): string {
   } catch {
     return iso;
   }
-}
+};
 
 export const MeetingCommentsSection: React.FC<MeetingCommentsSectionProps> = ({
   comments,

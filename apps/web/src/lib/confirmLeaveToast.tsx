@@ -14,14 +14,14 @@ export interface ConfirmCancelToastOptions {
   onConfirm: () => void | Promise<void>;
 }
 
-function showActionConfirmToast(params: {
+const showActionConfirmToast = (params: {
   toastId: string;
   color: string;
   title: string;
   description: string;
   confirmLabel: string;
   onConfirm: () => void | Promise<void>;
-}): void {
+}): void => {
   const { toastId, color, title, description, confirmLabel, onConfirm } = params;
   notifications.hide(toastId);
 
@@ -57,17 +57,17 @@ function showActionConfirmToast(params: {
       </Stack>
     ),
   });
-}
+};
 
 /**
  * Displays an interactive confirmation toast asking whether the user really wants
  * to leave a meeting before executing the leave mutation.
  */
-export function showConfirmLeaveMeetingToast({
+export const showConfirmLeaveMeetingToast = ({
   meetingId,
   meetingTitle,
   onConfirm,
-}: ConfirmLeaveToastOptions): void {
+}: ConfirmLeaveToastOptions): void => {
   showActionConfirmToast({
     toastId: `confirm-leave-${meetingId}`,
     color: 'orange',
@@ -78,18 +78,18 @@ export function showConfirmLeaveMeetingToast({
     confirmLabel: 'Tak, wypisz się',
     onConfirm,
   });
-}
+};
 
 /**
  * Displays an interactive confirmation toast asking whether the organizer really wants
  * to cancel the entire meeting.
  */
-export function showConfirmCancelMeetingToast({
+export const showConfirmCancelMeetingToast = ({
   meetingId,
   meetingTitle,
   acceptedCount = 0,
   onConfirm,
-}: ConfirmCancelToastOptions): void {
+}: ConfirmCancelToastOptions): void => {
   const participantsInfo =
     acceptedCount > 0
       ? ` Do spotkania zapisało się już ${acceptedCount} os. — otrzymają powiadomienie e-mail.`
@@ -105,18 +105,18 @@ export function showConfirmCancelMeetingToast({
     confirmLabel: 'Tak, anuluj spotkanie',
     onConfirm,
   });
-}
+};
 
 /**
  * Displays an interactive confirmation toast asking whether the administrator really wants
  * to permanently delete a meeting from the database (hard delete).
  */
-export function showConfirmHardDeleteMeetingToast({
+export const showConfirmHardDeleteMeetingToast = ({
   meetingId,
   meetingTitle,
   acceptedCount = 0,
   onConfirm,
-}: ConfirmCancelToastOptions): void {
+}: ConfirmCancelToastOptions): void => {
   const participantsInfo =
     acceptedCount > 0
       ? ` Zapisani uczestnicy (${acceptedCount} os.) otrzymają powiadomienie e-mail.`
@@ -132,4 +132,4 @@ export function showConfirmHardDeleteMeetingToast({
     confirmLabel: 'Tak, usuń trwale',
     onConfirm,
   });
-}
+};

@@ -29,25 +29,25 @@ export const queryKeys = {
   meetingChat: (id: string) => ['meetings', 'chat', id] as const,
 };
 
-export function useCurrentUser() {
+export const useCurrentUser = () => {
   return useQuery({
     queryKey: queryKeys.me,
     queryFn: () => apiClient.getMe(),
     staleTime: 60_000,
     retry: false,
   });
-}
+};
 
-export function useGoogleOAuthStatus() {
+export const useGoogleOAuthStatus = () => {
   return useQuery({
     queryKey: queryKeys.googleOAuthStatus,
     queryFn: () => apiClient.getGoogleOAuthStatus(),
     staleTime: 5 * 60_000,
     retry: false,
   });
-}
+};
 
-export function useRegister() {
+export const useRegister = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: RegisterInput) => apiClient.register(input),
@@ -56,9 +56,9 @@ export function useRegister() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useLogin() {
+export const useLogin = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: LoginInput) => apiClient.login(input),
@@ -67,9 +67,9 @@ export function useLogin() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useLogout() {
+export const useLogout = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => apiClient.logout(),
@@ -78,9 +78,9 @@ export function useLogout() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useVerifyEmail() {
+export const useVerifyEmail = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (token: string) => apiClient.verifyEmail(token),
@@ -88,27 +88,27 @@ export function useVerifyEmail() {
       void qc.invalidateQueries({ queryKey: queryKeys.me });
     },
   });
-}
+};
 
-export function useResendVerification() {
+export const useResendVerification = () => {
   return useMutation({
     mutationFn: () => apiClient.resendVerification(),
   });
-}
+};
 
-export function useForgotPassword() {
+export const useForgotPassword = () => {
   return useMutation({
     mutationFn: (input: ForgotPasswordInput) => apiClient.forgotPassword(input),
   });
-}
+};
 
-export function useResetPassword() {
+export const useResetPassword = () => {
   return useMutation({
     mutationFn: (input: ResetPasswordInput) => apiClient.resetPassword(input),
   });
-}
+};
 
-export function useUpdateSettings() {
+export const useUpdateSettings = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateSettingsInput) => apiClient.updateSettings(input),
@@ -117,9 +117,9 @@ export function useUpdateSettings() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-function useProfileMutation<TInput>(mutationFn: (input: TInput) => Promise<UserProfile>) {
+const useProfileMutation = <TInput,>(mutationFn: (input: TInput) => Promise<UserProfile>) => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn,
@@ -129,49 +129,49 @@ function useProfileMutation<TInput>(mutationFn: (input: TInput) => Promise<UserP
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useUpdateProfile() {
+export const useUpdateProfile = () => {
   return useProfileMutation((input: UpdateProfileInput) => apiClient.updateProfile(input));
-}
+};
 
-export function useUploadAvatar() {
+export const useUploadAvatar = () => {
   return useProfileMutation((dataUrl: string) => apiClient.uploadAvatar(dataUrl));
-}
+};
 
-export function useDeleteAvatar() {
+export const useDeleteAvatar = () => {
   return useProfileMutation((_: void) => apiClient.deleteAvatar());
-}
+};
 
-export function useChangePassword() {
+export const useChangePassword = () => {
   return useMutation({
     mutationFn: (input: ChangePasswordInput) => apiClient.changePassword(input),
   });
-}
+};
 
-export function usePublicProfile(userId: string) {
+export const usePublicProfile = (userId: string) => {
   return useQuery({
     queryKey: queryKeys.publicProfile(userId),
     queryFn: () => apiClient.getPublicProfile(userId),
     enabled: Boolean(userId),
   });
-}
+};
 
-export function useCreateReport() {
+export const useCreateReport = () => {
   return useMutation({
     mutationFn: (input: CreateReportInput) => apiClient.createReport(input),
   });
-}
+};
 
-export function useAdminReports(enabled = true) {
+export const useAdminReports = (enabled = true) => {
   return useQuery({
     queryKey: queryKeys.adminReports,
     queryFn: () => apiClient.listAdminReports(),
     enabled,
   });
-}
+};
 
-export function useDeleteAdminReport() {
+export const useDeleteAdminReport = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiClient.deleteAdminReport(id),
@@ -179,17 +179,17 @@ export function useDeleteAdminReport() {
       void qc.invalidateQueries({ queryKey: queryKeys.adminReports });
     },
   });
-}
+};
 
-export function useBlockedUsers(enabled = true) {
+export const useBlockedUsers = (enabled = true) => {
   return useQuery({
     queryKey: queryKeys.blocks,
     queryFn: () => apiClient.listBlockedUsers(),
     enabled,
   });
-}
+};
 
-export function useBlockUser() {
+export const useBlockUser = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (userId: string) => apiClient.blockUser(userId),
@@ -198,9 +198,9 @@ export function useBlockUser() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useUnblockUser() {
+export const useUnblockUser = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (userId: string) => apiClient.unblockUser(userId),
@@ -209,24 +209,24 @@ export function useUnblockUser() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useMeetings(params: ListMeetingsParams) {
+export const useMeetings = (params: ListMeetingsParams) => {
   return useQuery({
     queryKey: queryKeys.meetings(params),
     queryFn: () => apiClient.listMeetings(params),
   });
-}
+};
 
-export function useMeetingDetails(id: string) {
+export const useMeetingDetails = (id: string) => {
   return useQuery({
     queryKey: queryKeys.meeting(id),
     queryFn: () => apiClient.getMeeting(id),
     enabled: Boolean(id),
   });
-}
+};
 
-export function useCreateMeeting() {
+export const useCreateMeeting = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateMeetingInput) => apiClient.createMeeting(input),
@@ -234,9 +234,9 @@ export function useCreateMeeting() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useUpdateMeeting() {
+export const useUpdateMeeting = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateMeetingInput }) =>
@@ -246,9 +246,9 @@ export function useUpdateMeeting() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useRespondToMeeting() {
+export const useRespondToMeeting = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, decision }: { id: string; decision: MeetingDecision }) =>
@@ -258,9 +258,9 @@ export function useRespondToMeeting() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useLeaveMeeting() {
+export const useLeaveMeeting = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiClient.leaveMeeting(id),
@@ -269,9 +269,9 @@ export function useLeaveMeeting() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useCancelMeeting() {
+export const useCancelMeeting = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiClient.cancelMeeting(id),
@@ -279,9 +279,9 @@ export function useCancelMeeting() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useHardDeleteMeeting() {
+export const useHardDeleteMeeting = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiClient.hardDeleteMeeting(id),
@@ -289,9 +289,9 @@ export function useHardDeleteMeeting() {
       void qc.invalidateQueries({ queryKey: ['meetings'] });
     },
   });
-}
+};
 
-export function useCreateMeetingComment() {
+export const useCreateMeetingComment = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -305,9 +305,9 @@ export function useCreateMeetingComment() {
       void qc.invalidateQueries({ queryKey: queryKeys.meeting(variables.meetingId) });
     },
   });
-}
+};
 
-export function useEndorseParticipant() {
+export const useEndorseParticipant = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ meetingId, toUserId }: { meetingId: string; toUserId: string }) =>
@@ -317,18 +317,18 @@ export function useEndorseParticipant() {
       void qc.invalidateQueries({ queryKey: queryKeys.publicProfile(variables.toUserId) });
     },
   });
-}
+};
 
-export function useMeetingChat(meetingId: string, enabled: boolean) {
+export const useMeetingChat = (meetingId: string, enabled: boolean) => {
   return useQuery({
     queryKey: queryKeys.meetingChat(meetingId),
     queryFn: () => apiClient.listMeetingChat(meetingId),
     enabled: Boolean(meetingId) && enabled,
     refetchInterval: 10_000,
   });
-}
+};
 
-export function useSendMeetingChat() {
+export const useSendMeetingChat = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -342,9 +342,9 @@ export function useSendMeetingChat() {
       void qc.invalidateQueries({ queryKey: queryKeys.meetingChat(variables.meetingId) });
     },
   });
-}
+};
 
-export function useUpdateArrivalStatus() {
+export const useUpdateArrivalStatus = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -358,9 +358,9 @@ export function useUpdateArrivalStatus() {
       qc.setQueryData(queryKeys.meeting(updated.id), updated);
     },
   });
-}
+};
 
-export function useJoinWaitlist() {
+export const useJoinWaitlist = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (meetingId: string) => apiClient.joinWaitlist(meetingId),
@@ -368,9 +368,9 @@ export function useJoinWaitlist() {
       qc.setQueryData(queryKeys.meeting(updated.id), updated);
     },
   });
-}
+};
 
-export function useLeaveWaitlist() {
+export const useLeaveWaitlist = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (meetingId: string) => apiClient.leaveWaitlist(meetingId),
@@ -378,4 +378,4 @@ export function useLeaveWaitlist() {
       qc.setQueryData(queryKeys.meeting(updated.id), updated);
     },
   });
-}
+};

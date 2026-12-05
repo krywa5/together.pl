@@ -35,7 +35,7 @@ const REASON_LABELS: Record<ReportReason, string> = Object.fromEntries(
   REPORT_REASON_OPTIONS.map((o) => [o.value, o.label]),
 ) as Record<ReportReason, string>;
 
-function formatDatePl(iso: string): string {
+const formatDatePl = (iso: string): string => {
   try {
     return new Intl.DateTimeFormat('pl-PL', {
       dateStyle: 'medium',
@@ -44,7 +44,7 @@ function formatDatePl(iso: string): string {
   } catch {
     return iso;
   }
-}
+};
 
 export const AdminReportsPage: React.FC = () => {
   const navigate = useNavigate();

@@ -34,7 +34,7 @@ export interface MeetingCardProps {
   highlighted?: boolean;
 }
 
-function formatDatePl(iso: string): string {
+const formatDatePl = (iso: string): string => {
   try {
     return new Intl.DateTimeFormat('pl-PL', {
       weekday: 'short',
@@ -46,7 +46,7 @@ function formatDatePl(iso: string): string {
   } catch {
     return iso;
   }
-}
+};
 
 export const MeetingCard: React.FC<MeetingCardProps> = ({
   meeting,

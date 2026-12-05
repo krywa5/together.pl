@@ -28,7 +28,7 @@ export interface MeetingsMapProps {
 
 const POLAND_CENTER: [number, number] = [52.0693, 19.4803];
 
-function pinIcon(variant: 'now' | 'scheduled' | 'home') {
+const pinIcon = (variant: 'now' | 'scheduled' | 'home') => {
   return L.divIcon({
     className: '',
     html: `<div class="together-pin together-pin--${variant}"><div class="together-pin__dot"></div></div>`,
@@ -36,9 +36,9 @@ function pinIcon(variant: 'now' | 'scheduled' | 'home') {
     iconAnchor: [17, 34],
     popupAnchor: [0, -34],
   });
-}
+};
 
-function clusterIcon(count: number, hasLiveNow: boolean) {
+const clusterIcon = (count: number, hasLiveNow: boolean) => {
   return L.divIcon({
     className: '',
     html: `<div class="together-cluster${hasLiveNow ? ' together-cluster--has-now' : ''}">${count}</div>`,
@@ -46,7 +46,7 @@ function clusterIcon(count: number, hasLiveNow: boolean) {
     iconAnchor: [20, 20],
     popupAnchor: [0, -22],
   });
-}
+};
 
 const ClusteredMarkers: React.FC<{
   meetings: MeetingSummary[];

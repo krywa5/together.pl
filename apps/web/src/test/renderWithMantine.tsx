@@ -4,10 +4,10 @@ import { MantineProvider } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { theme } from '../theme';
 
-export function renderWithMantine(
+export const renderWithMantine = (
   ui: ReactElement,
   options?: Omit<RenderOptions, 'wrapper'>,
-) {
+) => {
   return render(ui, {
     wrapper: ({ children }) => (
       <MantineProvider theme={theme}>
@@ -18,4 +18,4 @@ export function renderWithMantine(
     ),
     ...options,
   });
-}
+};

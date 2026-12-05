@@ -32,7 +32,7 @@ export interface MeetingChatSectionProps {
   onAuthorClick?: (userId: string) => void;
 }
 
-function formatChatTimePl(iso: string): string {
+const formatChatTimePl = (iso: string): string => {
   try {
     return new Intl.DateTimeFormat('pl-PL', {
       hour: '2-digit',
@@ -43,7 +43,7 @@ function formatChatTimePl(iso: string): string {
   } catch {
     return iso;
   }
-}
+};
 
 export const MeetingChatSection: React.FC<MeetingChatSectionProps> = ({
   messages,

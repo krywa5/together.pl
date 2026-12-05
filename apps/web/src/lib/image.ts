@@ -1,23 +1,23 @@
 import { AVATAR_SIZE_PX } from '@together/shared';
 
-function loadImage(src: string): Promise<HTMLImageElement> {
+const loadImage = (src: string): Promise<HTMLImageElement> => {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error('Nie udało się odczytać obrazu.'));
     img.src = src;
   });
-}
+};
 
 /**
  * Center-crops an image file to a square and scales it down to AVATAR_SIZE_PX,
  * returning a compact data URL (WebP when supported, JPEG otherwise).
  * Keeps uploads small (typically 10–40 KB), which fits comfortably in the free D1 tier.
  */
-export async function resizeImageToAvatarDataUrl(
+export const resizeImageToAvatarDataUrl = async (
   file: File,
   size: number = AVATAR_SIZE_PX,
-): Promise<string> {
+): Promise<string> => {
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await loadImage(objectUrl);
@@ -43,4 +43,4 @@ export async function resizeImageToAvatarDataUrl(
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
-}
+};
