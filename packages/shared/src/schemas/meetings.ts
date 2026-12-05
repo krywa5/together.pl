@@ -199,6 +199,25 @@ export const meetingCommentSchema = z.object({
   createdAt: z.string(),
 });
 
+export const createChatMessageSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Wiadomość nie może być pusta')
+    .max(1000, 'Wiadomość może mieć maksymalnie 1000 znaków'),
+});
+
+export const meetingChatMessageSchema = z.object({
+  id: z.string(),
+  meetingId: z.string(),
+  authorId: z.string(),
+  authorName: z.string(),
+  authorAvatarUrl: z.string().nullable(),
+  isCreator: z.boolean(),
+  content: z.string(),
+  createdAt: z.string(),
+});
+
 export const meetingSummarySchema = z.object({
   id: z.string(),
   creatorId: z.string(),
@@ -269,5 +288,7 @@ export type ParticipantSummary = z.infer<typeof participantSummarySchema>;
 export type CommentAuthorRole = z.infer<typeof commentAuthorRoleSchema>;
 export type CreateMeetingCommentInput = z.infer<typeof createMeetingCommentSchema>;
 export type MeetingComment = z.infer<typeof meetingCommentSchema>;
+export type CreateChatMessageInput = z.infer<typeof createChatMessageSchema>;
+export type MeetingChatMessage = z.infer<typeof meetingChatMessageSchema>;
 export type MeetingSummary = z.infer<typeof meetingSummarySchema>;
 export type MeetingDetails = z.infer<typeof meetingDetailsSchema>;

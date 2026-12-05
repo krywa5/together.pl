@@ -1,6 +1,7 @@
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import {
+  createChatMessageSchema,
   createMeetingCommentSchema,
   createMeetingSchema,
   endorseParticipantSchema,
@@ -8,6 +9,7 @@ import {
   isMeetingArchived,
   isWithinRadiusKm,
   listMeetingsQuerySchema,
+  meetingChatMessageSchema,
   meetingCommentSchema,
   meetingDetailsSchema,
   meetingSummarySchema,
@@ -19,6 +21,7 @@ import {
   type MeetingSummary,
 } from '@together/shared';
 import {
+  meetingChatMessages,
   meetingComments,
   meetingEndorsements,
   meetingResponses,
@@ -329,6 +332,74 @@ const endorseParticipantRoute = createRoute({
     },
     403: {
       description: 'Polecenia mogą wystawiać tylko uczestnicy i organizator spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const listChatMessagesRoute = createRoute({
+  method: 'get',
+  path: '/{id}/chat',
+  tags: ['Meetings'],
+  summary: 'Pobranie prywatnego czatu uczestników spotkania (tylko organizator i zapisani)',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: 'Lista wiadomości na czacie',
+      content: {
+        'application/json': {
+          schema: z.object({
+            messages: z.array(meetingChatMessageSchema),
+          }),
+        },
+      },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    403: {
+      description: 'Czat tylko dla organizatora i zaakceptowanych uczestników',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
+const createChatMessageRoute = createRoute({
+  method: 'post',
+  path: '/{id}/chat',
+  tags: ['Meetings'],
+  summary: 'Wysłanie wiadomości na czacie uczestników spotkania',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: createChatMessageSchema } },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Wiadomość wysłana',
+      content: { 'application/json': { schema: meetingChatMessageSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    403: {
+      description: 'Czat tylko dla organizatora i zaakceptowanych uczestników',
       content: { 'application/json': { schema: errorSchema } },
     },
     404: {
@@ -1305,6 +1376,127 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
 
     const details = await buildMeetingDetails(db, id, user);
     return c.json(details!, 200);
+  });
+
+  async function isUserMeetingMember(
+    db: AppBindings['Variables']['db'],
+    meetingId: string,
+    creatorId: string,
+    userId: string,
+  ): Promise<boolean> {
+    if (creatorId === userId) return true;
+    const resp = await db
+      .select({ decision: meetingResponses.decision })
+      .from(meetingResponses)
+      .where(
+        and(
+          eq(meetingResponses.meetingId, meetingId),
+          eq(meetingResponses.userId, userId),
+        ),
+      )
+      .get();
+    return resp?.decision === 'ACCEPTED';
+  }
+
+  router.openapi(listChatMessagesRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const db = c.get('db');
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+    if (!meeting) {
+      return c.json({ error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' }, 404);
+    }
+
+    if (!(await isUserMeetingMember(db, id, meeting.creatorId, user.id))) {
+      return c.json(
+        {
+          error: 'FORBIDDEN',
+          message: 'Czat jest dostępny tylko dla organizatora i zapisanych uczestników.',
+        },
+        403,
+      );
+    }
+
+    const blockedIds = await getBlockedUserIds(db, user.id);
+    const rows = await db
+      .select({
+        msg: meetingChatMessages,
+        authorName: users.displayName,
+        authorAvatarUpdatedAt: users.avatarUpdatedAt,
+      })
+      .from(meetingChatMessages)
+      .innerJoin(users, eq(meetingChatMessages.authorId, users.id))
+      .where(eq(meetingChatMessages.meetingId, id))
+      .orderBy(asc(meetingChatMessages.createdAt))
+      .all();
+
+    const messages = rows
+      .filter((r) => !blockedIds.has(r.msg.authorId))
+      .map((r) => ({
+        id: r.msg.id,
+        meetingId: r.msg.meetingId,
+        authorId: r.msg.authorId,
+        authorName: r.authorName,
+        authorAvatarUrl: buildAvatarUrl(r.msg.authorId, r.authorAvatarUpdatedAt),
+        isCreator: r.msg.authorId === meeting.creatorId,
+        content: r.msg.content,
+        createdAt: r.msg.createdAt,
+      }));
+
+    return c.json({ messages }, 200);
+  });
+
+  router.openapi(createChatMessageRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const body = c.req.valid('json');
+    const db = c.get('db');
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+    if (!meeting) {
+      return c.json({ error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' }, 404);
+    }
+
+    if (!(await isUserMeetingMember(db, id, meeting.creatorId, user.id))) {
+      return c.json(
+        {
+          error: 'FORBIDDEN',
+          message: 'Czat jest dostępny tylko dla organizatora i zapisanych uczestników.',
+        },
+        403,
+      );
+    }
+
+    const msgId = crypto.randomUUID();
+    const now = new Date().toISOString();
+    await db.insert(meetingChatMessages).values({
+      id: msgId,
+      meetingId: id,
+      authorId: user.id,
+      content: body.content,
+      createdAt: now,
+    });
+
+    return c.json(
+      {
+        id: msgId,
+        meetingId: id,
+        authorId: user.id,
+        authorName: user.displayName,
+        authorAvatarUrl: user.avatarUrl,
+        isCreator: user.id === meeting.creatorId,
+        content: body.content,
+        createdAt: now,
+      },
+      201,
+    );
   });
 
   return router;

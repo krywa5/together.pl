@@ -115,6 +115,24 @@ export const meetingComments = sqliteTable(
   ],
 );
 
+export const meetingChatMessages = sqliteTable(
+  'meeting_chat_messages',
+  {
+    id: text('id').primaryKey(),
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    authorId: text('author_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    content: text('content').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    index('meeting_chat_meeting_created_idx').on(table.meetingId, table.createdAt),
+  ],
+);
+
 export const meetingEndorsements = sqliteTable(
   'meeting_endorsements',
   {

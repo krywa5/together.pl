@@ -1351,4 +1351,73 @@ describe('together.pl API integration tests', () => {
     });
     expect(secondRun).toEqual({ meetingsReminded: 0, emailsSent: 0 });
   });
+
+  it('restricts private meeting chat strictly to creator and accepted participants', async () => {
+    const host = await registerUser('chat-host@together.pl', 'Marek');
+    const participant = await registerUser('chat-guest@together.pl', 'Zuzia');
+    const outsider = await registerUser('chat-outsider@together.pl', 'Janek');
+
+    const mRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({
+        title: 'Kawa na Mokotowie',
+        mode: 'NOW',
+        category: 'COFFEE',
+        lat: 52.2,
+        lng: 21.02,
+        locationName: 'Mokotów',
+      }),
+    });
+    const meeting = (await mRes.json()) as { id: string };
+
+    await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: participant.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+
+    // Anonymous -> 401
+    expect((await apiRequest(`/api/v1/meetings/${meeting.id}/chat`)).status).toBe(401);
+
+    // Outsider -> 403 on GET & POST
+    expect(
+      (await apiRequest(`/api/v1/meetings/${meeting.id}/chat`, { token: outsider.token })).status,
+    ).toBe(403);
+    expect(
+      (
+        await apiRequest(`/api/v1/meetings/${meeting.id}/chat`, {
+          method: 'POST',
+          token: outsider.token,
+          body: JSON.stringify({ content: 'Hej?' }),
+        })
+      ).status,
+    ).toBe(403);
+
+    // Host & participant can exchange messages
+    const m1 = await apiRequest(`/api/v1/meetings/${meeting.id}/chat`, {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({ content: 'Siedzę przy oknie w niebieskiej kurtce!' }),
+    });
+    expect(m1.status).toBe(201);
+
+    const m2 = await apiRequest(`/api/v1/meetings/${meeting.id}/chat`, {
+      method: 'POST',
+      token: participant.token,
+      body: JSON.stringify({ content: 'Super, jestem za 3 minuty!' }),
+    });
+    expect(m2.status).toBe(201);
+
+    const listRes = await apiRequest(`/api/v1/meetings/${meeting.id}/chat`, {
+      token: participant.token,
+    });
+    expect(listRes.status).toBe(200);
+    const list = (await listRes.json()) as {
+      messages: Array<{ authorName: string; isCreator: boolean; content: string }>;
+    };
+    expect(list.messages).toHaveLength(2);
+    expect(list.messages[0]).toMatchObject({ authorName: 'Marek', isCreator: true });
+    expect(list.messages[1]).toMatchObject({ authorName: 'Zuzia', isCreator: false });
+  });
 });

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ChangePasswordInput,
+  CreateChatMessageInput,
   CreateMeetingCommentInput,
   CreateMeetingInput,
   CreateReportInput,
@@ -22,6 +23,7 @@ export const queryKeys = {
   publicProfile: (userId: string) => ['users', 'profile', userId] as const,
   meetings: (params: ListMeetingsParams) => ['meetings', 'list', params] as const,
   meeting: (id: string) => ['meetings', 'detail', id] as const,
+  meetingChat: (id: string) => ['meetings', 'chat', id] as const,
 };
 
 export function useCurrentUser() {
@@ -273,6 +275,31 @@ export function useEndorseParticipant() {
     onSuccess: (updated, variables) => {
       qc.setQueryData(queryKeys.meeting(updated.id), updated);
       void qc.invalidateQueries({ queryKey: queryKeys.publicProfile(variables.toUserId) });
+    },
+  });
+}
+
+export function useMeetingChat(meetingId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.meetingChat(meetingId),
+    queryFn: () => apiClient.listMeetingChat(meetingId),
+    enabled: Boolean(meetingId) && enabled,
+    refetchInterval: 10_000,
+  });
+}
+
+export function useSendMeetingChat() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      meetingId,
+      input,
+    }: {
+      meetingId: string;
+      input: CreateChatMessageInput;
+    }) => apiClient.sendMeetingChatMessage(meetingId, input),
+    onSuccess: (_msg, variables) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.meetingChat(variables.meetingId) });
     },
   });
 }

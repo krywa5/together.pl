@@ -12,6 +12,7 @@ import {
   Menu,
   Paper,
   Stack,
+  Tabs,
   Text,
   Title,
 } from '@mantine/core';
@@ -28,8 +29,11 @@ import {
   IconFlame,
   IconHeartHandshake,
   IconHistory,
+  IconLock,
   IconLogout2,
   IconMapPin,
+  IconMessageCircle,
+  IconMessages,
   IconShare,
   IconThumbUp,
   IconTrash,
@@ -50,12 +54,15 @@ import {
   useCurrentUser,
   useEndorseParticipant,
   useLeaveMeeting,
+  useMeetingChat,
   useMeetingDetails,
   useRespondToMeeting,
+  useSendMeetingChat,
 } from '../api/hooks';
 import { MeetingsMap } from '../components/MeetingsMap';
 import { ReportModal } from '../components/ReportModal';
 import { UserAvatar } from '../components/UserAvatar';
+import { MeetingChatSection } from '../features/meetings/MeetingChatSection';
 import { MeetingCommentsSection } from '../features/meetings/MeetingCommentsSection';
 import { buildGoogleCalendarUrl, downloadIcsFile } from '../lib/calendar';
 
@@ -69,6 +76,11 @@ export function MeetingDetailsPage() {
   const cancel = useCancelMeeting();
   const createComment = useCreateMeetingComment();
   const endorse = useEndorseParticipant();
+  const canAccessChat = Boolean(
+    user && meeting && (meeting.isCreator || meeting.myDecision === 'ACCEPTED'),
+  );
+  const { data: chatData, isLoading: chatLoading } = useMeetingChat(meetingId, canAccessChat);
+  const sendChat = useSendMeetingChat();
   const [reportTarget, setReportTarget] = useState<{
     targetType: 'MEETING' | 'COMMENT';
     targetId: string;
@@ -583,30 +595,73 @@ export function MeetingDetailsPage() {
                 );
               })()}
 
-            <MeetingCommentsSection
-              comments={meeting.comments}
-              isAuthenticated={Boolean(user)}
-              currentUserId={user?.id}
-              isSubmitting={createComment.isPending}
-              serverError={createComment.error?.message ?? null}
-              onLoginClick={() => void navigate({ to: '/login' })}
-              onAuthorClick={(userId) =>
-                void navigate({ to: '/users/$userId', params: { userId } })
-              }
-              onReportComment={(commentId, authorName) =>
-                setReportTarget({
-                  targetType: 'COMMENT',
-                  targetId: commentId,
-                  targetLabel: `komentarz (${authorName})`,
-                })
-              }
-              onAddComment={async (values) => {
-                await createComment.mutateAsync({
-                  meetingId: meeting.id,
-                  input: values,
-                });
-              }}
-            />
+            <Tabs defaultValue="comments" color="teal">
+              <Tabs.List mb="md">
+                <Tabs.Tab value="comments" leftSection={<IconMessageCircle size={15} />}>
+                  Komentarze publiczne ({meeting.comments.length})
+                </Tabs.Tab>
+                <Tabs.Tab
+                  value="chat"
+                  leftSection={canAccessChat ? <IconMessages size={15} /> : <IconLock size={15} />}
+                >
+                  Czat uczestników{canAccessChat && chatData ? ` (${chatData.messages.length})` : ''}
+                </Tabs.Tab>
+              </Tabs.List>
+
+              <Tabs.Panel value="comments">
+                <MeetingCommentsSection
+                  comments={meeting.comments}
+                  isAuthenticated={Boolean(user)}
+                  currentUserId={user?.id}
+                  isSubmitting={createComment.isPending}
+                  serverError={createComment.error?.message ?? null}
+                  onLoginClick={() => void navigate({ to: '/login' })}
+                  onAuthorClick={(userId) =>
+                    void navigate({ to: '/users/$userId', params: { userId } })
+                  }
+                  onReportComment={(commentId, authorName) =>
+                    setReportTarget({
+                      targetType: 'COMMENT',
+                      targetId: commentId,
+                      targetLabel: `komentarz (${authorName})`,
+                    })
+                  }
+                  onAddComment={async (values) => {
+                    await createComment.mutateAsync({
+                      meetingId: meeting.id,
+                      input: values,
+                    });
+                  }}
+                />
+              </Tabs.Panel>
+
+              <Tabs.Panel value="chat">
+                {canAccessChat && user ? (
+                  <MeetingChatSection
+                    messages={chatData?.messages ?? []}
+                    currentUserId={user.id}
+                    isLoading={chatLoading}
+                    isSending={sendChat.isPending}
+                    serverError={sendChat.error?.message ?? null}
+                    onAuthorClick={(userId) =>
+                      void navigate({ to: '/users/$userId', params: { userId } })
+                    }
+                    onSendMessage={async (content) => {
+                      await sendChat.mutateAsync({
+                        meetingId: meeting.id,
+                        input: { content },
+                      });
+                    }}
+                  />
+                ) : (
+                  <Alert color="gray" variant="light" icon={<IconLock size={16} />}>
+                    Czat prywatny jest dostępny wyłącznie dla organizatora oraz osób, które
+                    zaakceptowały udział w spotkaniu. Dołącz do spotkania, aby ustalić szczegóły
+                    zbiórki na żywo!
+                  </Alert>
+                )}
+              </Tabs.Panel>
+            </Tabs>
           </Stack>
         </Card>
       </Stack>

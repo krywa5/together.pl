@@ -2,12 +2,14 @@ import type {
   AuthResponse,
   BlockedUserSummary,
   ChangePasswordInput,
+  CreateChatMessageInput,
   CreateMeetingCommentInput,
   CreateMeetingInput,
   CreateReportInput,
   ForgotPasswordInput,
   LoginInput,
   MeetingCategory,
+  MeetingChatMessage,
   MeetingComment,
   MeetingDecision,
   MeetingDetails,
@@ -288,6 +290,25 @@ export const apiClient = {
       {
         method: 'POST',
         body: JSON.stringify({ toUserId }),
+      },
+    );
+  },
+
+  listMeetingChat(meetingId: string): Promise<{ messages: MeetingChatMessage[] }> {
+    return request<{ messages: MeetingChatMessage[] }>(
+      `/api/v1/meetings/${encodeURIComponent(meetingId)}/chat`,
+    );
+  },
+
+  sendMeetingChatMessage(
+    meetingId: string,
+    input: CreateChatMessageInput,
+  ): Promise<MeetingChatMessage> {
+    return request<MeetingChatMessage>(
+      `/api/v1/meetings/${encodeURIComponent(meetingId)}/chat`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
       },
     );
   },
