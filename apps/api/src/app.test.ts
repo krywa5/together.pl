@@ -1420,4 +1420,76 @@ describe('together.pl API integration tests', () => {
     expect(list.messages[0]).toMatchObject({ authorName: 'Marek', isCreator: true });
     expect(list.messages[1]).toMatchObject({ authorName: 'Zuzia', isCreator: false });
   });
+
+  it('lets accepted participants set and clear live arrival statuses', async () => {
+    const host = await registerUser('arr-host@together.pl', 'Marek');
+    const guest = await registerUser('arr-guest@together.pl', 'Daria');
+    const outsider = await registerUser('arr-out@together.pl', 'Kuba');
+
+    const mRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({
+        title: 'Szybki spacer teraz',
+        mode: 'NOW',
+        category: 'WALK',
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Park',
+      }),
+    });
+    const meeting = (await mRes.json()) as { id: string };
+
+    // Outsider cannot set status -> 403
+    const forbiddenRes = await apiRequest(`/api/v1/meetings/${meeting.id}/arrival-status`, {
+      method: 'PATCH',
+      token: outsider.token,
+      body: JSON.stringify({ status: 'ON_THE_WAY', etaMinutes: 10 }),
+    });
+    expect(forbiddenRes.status).toBe(403);
+
+    // Guest joins and sets ON_THE_WAY (10 min)
+    await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: guest.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+
+    const onWayRes = await apiRequest(`/api/v1/meetings/${meeting.id}/arrival-status`, {
+      method: 'PATCH',
+      token: guest.token,
+      body: JSON.stringify({ status: 'ON_THE_WAY', etaMinutes: 10 }),
+    });
+    expect(onWayRes.status).toBe(200);
+    const onWay = (await onWayRes.json()) as {
+      participants: Array<{
+        userId: string;
+        arrivalStatus: string | null;
+        arrivalEtaMinutes: number | null;
+      }>;
+    };
+    expect(onWay.participants[0]).toMatchObject({
+      userId: guest.user.id,
+      arrivalStatus: 'ON_THE_WAY',
+      arrivalEtaMinutes: 10,
+    });
+
+    // Guest updates to ARRIVED (etaMinutes cleared)
+    const arrivedRes = await apiRequest(`/api/v1/meetings/${meeting.id}/arrival-status`, {
+      method: 'PATCH',
+      token: guest.token,
+      body: JSON.stringify({ status: 'ARRIVED' }),
+    });
+    expect(arrivedRes.status).toBe(200);
+    const arrived = (await arrivedRes.json()) as {
+      participants: Array<{
+        arrivalStatus: string | null;
+        arrivalEtaMinutes: number | null;
+      }>;
+    };
+    expect(arrived.participants[0]).toMatchObject({
+      arrivalStatus: 'ARRIVED',
+      arrivalEtaMinutes: null,
+    });
+  });
 });

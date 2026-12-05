@@ -3,6 +3,7 @@ import { z } from 'zod';
 export const meetingModeSchema = z.enum(['NOW', 'SCHEDULED']);
 export const meetingStatusSchema = z.enum(['OPEN', 'FULL', 'CANCELLED']);
 export const meetingDecisionSchema = z.enum(['ACCEPTED', 'REJECTED']);
+export const arrivalStatusSchema = z.enum(['ON_THE_WAY', 'ARRIVED', 'LATE']);
 export const meetingCategorySchema = z.enum([
   'WALK',
   'COFFEE',
@@ -82,6 +83,18 @@ export function formatAgeRange(
     return `do ${ageMax} lat`;
   }
   return null;
+}
+
+export function formatArrivalStatus(
+  status: 'ON_THE_WAY' | 'ARRIVED' | 'LATE' | null | undefined,
+  etaMinutes?: number | null,
+): string | null {
+  if (!status) return null;
+  if (status === 'ARRIVED') return 'Jestem na miejscu';
+  if (status === 'ON_THE_WAY') {
+    return etaMinutes ? `Już idę (${etaMinutes} min)` : 'Już idę';
+  }
+  return etaMinutes ? `Spóźnię się (${etaMinutes} min)` : 'Spóźnię się';
 }
 
 export const createMeetingSchema = z
@@ -171,11 +184,19 @@ export const endorseParticipantSchema = z.object({
   toUserId: z.string().min(1),
 });
 
+export const updateArrivalStatusSchema = z.object({
+  status: arrivalStatusSchema.nullable(),
+  etaMinutes: z.number().int().min(1).max(180).nullable().optional(),
+});
+
 export const participantSummarySchema = z.object({
   userId: z.string(),
   displayName: z.string(),
   avatarUrl: z.string().nullable(),
   joinedAt: z.string(),
+  arrivalStatus: arrivalStatusSchema.nullable(),
+  arrivalEtaMinutes: z.number().int().nullable(),
+  arrivalUpdatedAt: z.string().nullable(),
 });
 
 export const commentAuthorRoleSchema = z.enum(['CREATOR', 'PARTICIPANT', 'NONE']);
@@ -280,10 +301,12 @@ export const listMeetingsQuerySchema = z.object({
 export type MeetingMode = z.infer<typeof meetingModeSchema>;
 export type MeetingStatus = z.infer<typeof meetingStatusSchema>;
 export type MeetingDecision = z.infer<typeof meetingDecisionSchema>;
+export type ArrivalStatus = z.infer<typeof arrivalStatusSchema>;
 export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
 export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
 export type RespondToMeetingInput = z.infer<typeof respondToMeetingSchema>;
 export type EndorseParticipantInput = z.infer<typeof endorseParticipantSchema>;
+export type UpdateArrivalStatusInput = z.infer<typeof updateArrivalStatusSchema>;
 export type ParticipantSummary = z.infer<typeof participantSummarySchema>;
 export type CommentAuthorRole = z.infer<typeof commentAuthorRoleSchema>;
 export type CreateMeetingCommentInput = z.infer<typeof createMeetingCommentSchema>;

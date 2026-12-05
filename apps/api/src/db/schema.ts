@@ -89,6 +89,9 @@ export const meetingResponses = sqliteTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     decision: text('decision', { enum: ['ACCEPTED', 'REJECTED'] }).notNull(),
+    arrivalStatus: text('arrival_status', { enum: ['ON_THE_WAY', 'ARRIVED', 'LATE'] }),
+    arrivalEtaMinutes: integer('arrival_eta_minutes'),
+    arrivalUpdatedAt: text('arrival_updated_at'),
     createdAt: text('created_at').notNull(),
   },
   (table) => [

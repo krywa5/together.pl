@@ -10,6 +10,7 @@ import type {
   MeetingDecision,
   RegisterInput,
   ResetPasswordInput,
+  UpdateArrivalStatusInput,
   UpdateMeetingInput,
   UpdateProfileInput,
   UpdateSettingsInput,
@@ -300,6 +301,22 @@ export function useSendMeetingChat() {
     }) => apiClient.sendMeetingChatMessage(meetingId, input),
     onSuccess: (_msg, variables) => {
       void qc.invalidateQueries({ queryKey: queryKeys.meetingChat(variables.meetingId) });
+    },
+  });
+}
+
+export function useUpdateArrivalStatus() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      meetingId,
+      input,
+    }: {
+      meetingId: string;
+      input: UpdateArrivalStatusInput;
+    }) => apiClient.updateArrivalStatus(meetingId, input),
+    onSuccess: (updated) => {
+      qc.setQueryData(queryKeys.meeting(updated.id), updated);
     },
   });
 }

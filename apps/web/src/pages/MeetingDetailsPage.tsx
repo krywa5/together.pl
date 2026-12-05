@@ -44,6 +44,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import {
   formatAgeRange,
+  formatArrivalStatus,
   formatDistanceKm,
   formatDurationMinutes,
   MEETING_CATEGORY_META,
@@ -58,6 +59,7 @@ import {
   useMeetingDetails,
   useRespondToMeeting,
   useSendMeetingChat,
+  useUpdateArrivalStatus,
 } from '../api/hooks';
 import { MeetingsMap } from '../components/MeetingsMap';
 import { ReportModal } from '../components/ReportModal';
@@ -81,6 +83,7 @@ export function MeetingDetailsPage() {
   );
   const { data: chatData, isLoading: chatLoading } = useMeetingChat(meetingId, canAccessChat);
   const sendChat = useSendMeetingChat();
+  const updateArrival = useUpdateArrivalStatus();
   const [reportTarget, setReportTarget] = useState<{
     targetType: 'MEETING' | 'COMMENT';
     targetId: string;
@@ -381,36 +384,129 @@ export function MeetingDetailsPage() {
                 </Text>
               ) : (
                 <Group gap="sm">
-                  {meeting.participants.map((p) => (
-                    <Badge
-                      key={p.userId}
-                      size="lg"
-                      variant="light"
-                      color="teal"
-                      style={{ cursor: 'pointer' }}
-                      onClick={() =>
-                        void navigate({
-                          to: '/users/$userId',
-                          params: { userId: p.userId },
-                        })
-                      }
-                      leftSection={
-                        <UserAvatar
-                          name={p.displayName}
-                          avatarUrl={p.avatarUrl}
-                          size={18}
+                  {meeting.participants.map((p) => {
+                    const arrivalLabel = formatArrivalStatus(
+                      p.arrivalStatus,
+                      p.arrivalEtaMinutes,
+                    );
+                    const arrivalColor =
+                      p.arrivalStatus === 'ARRIVED'
+                        ? 'green'
+                        : p.arrivalStatus === 'LATE'
+                          ? 'orange'
+                          : 'blue';
+                    return (
+                      <Group key={p.userId} gap={6}>
+                        <Badge
+                          size="lg"
+                          variant="light"
                           color="teal"
-                        />
-                      }
-                    >
-                      {p.displayName}
-                    </Badge>
-                  ))}
+                          style={{ cursor: 'pointer' }}
+                          onClick={() =>
+                            void navigate({
+                              to: '/users/$userId',
+                              params: { userId: p.userId },
+                            })
+                          }
+                          leftSection={
+                            <UserAvatar
+                              name={p.displayName}
+                              avatarUrl={p.avatarUrl}
+                              size={18}
+                              color="teal"
+                            />
+                          }
+                        >
+                          {p.displayName}
+                        </Badge>
+                        {arrivalLabel && (
+                          <Badge size="sm" variant="dot" color={arrivalColor}>
+                            {arrivalLabel}
+                          </Badge>
+                        )}
+                      </Group>
+                    );
+                  })}
                 </Group>
               )}
             </div>
 
             <Divider />
+
+            {meeting.myDecision === 'ACCEPTED' &&
+              !meeting.isArchived &&
+              meeting.status !== 'CANCELLED' && (() => {
+                const myParticipant = meeting.participants.find((p) => p.userId === user?.id);
+                const myStatus = myParticipant?.arrivalStatus ?? null;
+                const myEta = myParticipant?.arrivalEtaMinutes ?? null;
+
+                const quickStatuses: Array<{
+                  label: string;
+                  status: 'ON_THE_WAY' | 'ARRIVED' | 'LATE';
+                  etaMinutes: number | null;
+                  color: string;
+                }> = [
+                  { label: 'Już idę (10 min)', status: 'ON_THE_WAY', etaMinutes: 10, color: 'blue' },
+                  { label: 'Już idę (20 min)', status: 'ON_THE_WAY', etaMinutes: 20, color: 'blue' },
+                  { label: 'Jestem na miejscu', status: 'ARRIVED', etaMinutes: null, color: 'green' },
+                  { label: 'Spóźnię się (15 min)', status: 'LATE', etaMinutes: 15, color: 'orange' },
+                ];
+
+                return (
+                  <Paper withBorder p="md" radius="md">
+                    <Stack gap="xs">
+                      <Text fw={600} size="sm">
+                        Szybki status dotarcia
+                      </Text>
+                      <Group gap="xs" wrap="wrap">
+                        {quickStatuses.map((opt) => {
+                          const isSelected =
+                            myStatus === opt.status &&
+                            (opt.etaMinutes === null || myEta === opt.etaMinutes);
+                          return (
+                            <Button
+                              key={opt.label}
+                              size="compact-sm"
+                              variant={isSelected ? 'filled' : 'light'}
+                              color={opt.color}
+                              loading={updateArrival.isPending}
+                              onClick={async () => {
+                                await updateArrival.mutateAsync({
+                                  meetingId: meeting.id,
+                                  input: { status: opt.status, etaMinutes: opt.etaMinutes },
+                                });
+                                notifications.show({
+                                  title: 'Zaktualizowano status',
+                                  message: opt.label,
+                                  color: opt.color,
+                                });
+                              }}
+                            >
+                              {opt.label}
+                            </Button>
+                          );
+                        })}
+                        {myStatus && (
+                          <Button
+                            size="compact-sm"
+                            variant="subtle"
+                            color="gray"
+                            loading={updateArrival.isPending}
+                            onClick={() =>
+                              void updateArrival.mutateAsync({
+                                meetingId: meeting.id,
+                                input: { status: null, etaMinutes: null },
+                              })
+                            }
+                          >
+                            Wyczyść
+                          </Button>
+                        )}
+                      </Group>
+                    </Stack>
+                  </Paper>
+                );
+              })()}
 
             <Group justify="space-between">
               {meeting.isCreator ? (

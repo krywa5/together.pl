@@ -18,6 +18,7 @@ import type {
   PublicUserProfile,
   RegisterInput,
   ResetPasswordInput,
+  UpdateArrivalStatusInput,
   UpdateMeetingInput,
   UpdateProfileInput,
   UpdateSettingsInput,
@@ -308,6 +309,19 @@ export const apiClient = {
       `/api/v1/meetings/${encodeURIComponent(meetingId)}/chat`,
       {
         method: 'POST',
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  updateArrivalStatus(
+    meetingId: string,
+    input: UpdateArrivalStatusInput,
+  ): Promise<MeetingDetails> {
+    return request<MeetingDetails>(
+      `/api/v1/meetings/${encodeURIComponent(meetingId)}/arrival-status`,
+      {
+        method: 'PATCH',
         body: JSON.stringify(input),
       },
     );

@@ -14,6 +14,7 @@ import {
   meetingDetailsSchema,
   meetingSummarySchema,
   respondToMeetingSchema,
+  updateArrivalStatusSchema,
   updateMeetingSchema,
   type CommentAuthorRole,
   type MeetingComment,
@@ -409,6 +410,43 @@ const createChatMessageRoute = createRoute({
   },
 });
 
+const updateArrivalStatusRoute = createRoute({
+  method: 'patch',
+  path: '/{id}/arrival-status',
+  tags: ['Meetings'],
+  summary: 'Ustawienie szybkiego statusu dotarcia uczestnika (Już idę / Jestem na miejscu / Spóźnię się)',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: updateArrivalStatusSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Zaktualizowane szczegóły spotkania',
+      content: { 'application/json': { schema: meetingDetailsSchema } },
+    },
+    400: {
+      description: 'Spotkanie jest zakończone lub anulowane',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    403: {
+      description: 'Tylko zaakceptowani uczestnicy mogą ustawiać status dotarcia',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
 export interface MeetingsRouterOptions {
   awaitNotifications?: boolean;
 }
@@ -437,6 +475,9 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       .select({
         userId: meetingResponses.userId,
         decision: meetingResponses.decision,
+        arrivalStatus: meetingResponses.arrivalStatus,
+        arrivalEtaMinutes: meetingResponses.arrivalEtaMinutes,
+        arrivalUpdatedAt: meetingResponses.arrivalUpdatedAt,
         createdAt: meetingResponses.createdAt,
         displayName: users.displayName,
         avatarUpdatedAt: users.avatarUpdatedAt,
@@ -453,6 +494,9 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         displayName: r.displayName,
         avatarUrl: buildAvatarUrl(r.userId, r.avatarUpdatedAt),
         joinedAt: r.createdAt,
+        arrivalStatus: r.arrivalStatus ?? null,
+        arrivalEtaMinutes: r.arrivalEtaMinutes ?? null,
+        arrivalUpdatedAt: r.arrivalUpdatedAt ?? null,
       }));
 
     const acceptedUserIds = new Set(participants.map((p) => p.userId));
@@ -1497,6 +1541,72 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       },
       201,
     );
+  });
+
+  router.openapi(updateArrivalStatusRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const body = c.req.valid('json');
+    const db = c.get('db');
+
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+    if (!meeting) {
+      return c.json({ error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' }, 404);
+    }
+
+    if (meeting.status === 'CANCELLED' || isMeetingArchived(meeting)) {
+      return c.json(
+        {
+          error: 'MEETING_INACTIVE',
+          message: 'Nie można zmienić statusu dotarcia dla nieaktywnego spotkania.',
+        },
+        400,
+      );
+    }
+
+    const response = await db
+      .select()
+      .from(meetingResponses)
+      .where(
+        and(
+          eq(meetingResponses.meetingId, id),
+          eq(meetingResponses.userId, user.id),
+        ),
+      )
+      .get();
+
+    if (!response || response.decision !== 'ACCEPTED') {
+      return c.json(
+        {
+          error: 'FORBIDDEN',
+          message: 'Status dotarcia mogą ustawiać tylko zapisani uczestnicy spotkania.',
+        },
+        403,
+      );
+    }
+
+    const nextStatus = body.status;
+    const nextEta =
+      nextStatus === 'ON_THE_WAY' || nextStatus === 'LATE'
+        ? (body.etaMinutes ?? null)
+        : null;
+    const nextUpdatedAt = nextStatus ? new Date().toISOString() : null;
+
+    await db
+      .update(meetingResponses)
+      .set({
+        arrivalStatus: nextStatus,
+        arrivalEtaMinutes: nextEta,
+        arrivalUpdatedAt: nextUpdatedAt,
+      })
+      .where(eq(meetingResponses.id, response.id));
+
+    const details = await buildMeetingDetails(db, id, user);
+    return c.json(details!, 200);
   });
 
   return router;
