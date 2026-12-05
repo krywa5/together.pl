@@ -2,6 +2,8 @@
 
 Aplikacja desktopowa (z architekturą **API-first** gotową pod przyszłą aplikację mobilną) pomagająca młodym ludziom szybko znajdować towarzystwo do spacerów i spotkań w okolicy.
 
+**Live demo:** https://together-pl.krywa5.workers.dev/
+
 ## Architektura i stack
 
 - **Monorepo:** `npm workspaces` (`packages/shared`, `apps/api`, `apps/web`)
