@@ -124,6 +124,10 @@ export const respondToMeetingSchema = z.object({
   decision: meetingDecisionSchema,
 });
 
+export const endorseParticipantSchema = z.object({
+  toUserId: z.string().min(1),
+});
+
 export const participantSummarySchema = z.object({
   userId: z.string(),
   displayName: z.string(),
@@ -178,6 +182,7 @@ export const meetingSummarySchema = z.object({
 export const meetingDetailsSchema = meetingSummarySchema.extend({
   participants: z.array(participantSummarySchema),
   comments: z.array(meetingCommentSchema),
+  myEndorsedUserIds: z.array(z.string()),
 });
 
 export const listMeetingsQuerySchema = z.object({
@@ -214,6 +219,7 @@ export type MeetingDecision = z.infer<typeof meetingDecisionSchema>;
 export type CreateMeetingInput = z.infer<typeof createMeetingSchema>;
 export type UpdateMeetingInput = z.infer<typeof updateMeetingSchema>;
 export type RespondToMeetingInput = z.infer<typeof respondToMeetingSchema>;
+export type EndorseParticipantInput = z.infer<typeof endorseParticipantSchema>;
 export type ParticipantSummary = z.infer<typeof participantSummarySchema>;
 export type CommentAuthorRole = z.infer<typeof commentAuthorRoleSchema>;
 export type CreateMeetingCommentInput = z.infer<typeof createMeetingCommentSchema>;

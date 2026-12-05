@@ -264,3 +264,15 @@ export function useCreateMeetingComment() {
     },
   });
 }
+
+export function useEndorseParticipant() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ meetingId, toUserId }: { meetingId: string; toUserId: string }) =>
+      apiClient.endorseParticipant(meetingId, toUserId),
+    onSuccess: (updated, variables) => {
+      qc.setQueryData(queryKeys.meeting(updated.id), updated);
+      void qc.invalidateQueries({ queryKey: queryKeys.publicProfile(variables.toUserId) });
+    },
+  });
+}

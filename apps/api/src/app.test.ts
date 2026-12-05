@@ -1160,4 +1160,63 @@ describe('together.pl API integration tests', () => {
     const afterData = (await listAfterUnblock.json()) as { meetings: Array<{ id: string }> };
     expect(afterData.meetings.some((m) => m.id === meeting.id)).toBe(true);
   });
+
+  it('allows attendees to endorse each other after an archived meeting and updates public profile badges', async () => {
+    const host = await registerUser('endorse-host@together.pl', 'Marek');
+    const guest = await registerUser('endorse-guest@together.pl', 'Ola');
+    const outsider = await registerUser('endorse-outsider@together.pl', 'Tomek');
+
+    // Create an already-archived meeting (started 3 hours ago, duration 60 min)
+    const pastStart = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+    const mRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({
+        title: 'Planszówki wczoraj',
+        mode: 'SCHEDULED',
+        category: 'BOARD_GAMES',
+        startsAt: pastStart,
+        durationMinutes: 60,
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Klub Gier',
+      }),
+    });
+    const meeting = (await mRes.json()) as { id: string; isArchived: boolean };
+    expect(meeting.isArchived).toBe(true);
+
+    // Guest joins (marks attendance)
+    await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: guest.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+
+    // Outsider cannot endorse -> 403
+    const outsiderRes = await apiRequest(`/api/v1/meetings/${meeting.id}/endorse`, {
+      method: 'POST',
+      token: outsider.token,
+      body: JSON.stringify({ toUserId: host.user.id }),
+    });
+    expect(outsiderRes.status).toBe(403);
+
+    // Guest endorses host -> 200 and appears in myEndorsedUserIds
+    const endorseRes = await apiRequest(`/api/v1/meetings/${meeting.id}/endorse`, {
+      method: 'POST',
+      token: guest.token,
+      body: JSON.stringify({ toUserId: host.user.id }),
+    });
+    expect(endorseRes.status).toBe(200);
+    const updated = (await endorseRes.json()) as { myEndorsedUserIds: string[] };
+    expect(updated.myEndorsedUserIds).toEqual([host.user.id]);
+
+    // Host's public profile now shows endorsementsCount=1 and badge "Sprawdzony organizator"
+    const hostProfileRes = await apiRequest(`/api/v1/users/${host.user.id}/profile`);
+    const hostProfile = (await hostProfileRes.json()) as {
+      endorsementsCount: number;
+      badges: string[];
+    };
+    expect(hostProfile.endorsementsCount).toBe(1);
+    expect(hostProfile.badges).toContain('Sprawdzony organizator');
+  });
 });

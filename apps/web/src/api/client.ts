@@ -282,6 +282,16 @@ export const apiClient = {
     );
   },
 
+  endorseParticipant(meetingId: string, toUserId: string): Promise<MeetingDetails> {
+    return request<MeetingDetails>(
+      `/api/v1/meetings/${encodeURIComponent(meetingId)}/endorse`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ toUserId }),
+      },
+    );
+  },
+
   listDevEmails(): Promise<{ emails: DevEmailLog[] }> {
     return request<{ emails: DevEmailLog[] }>('/api/v1/dev/emails');
   },

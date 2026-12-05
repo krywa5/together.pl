@@ -109,6 +109,31 @@ export const meetingComments = sqliteTable(
   ],
 );
 
+export const meetingEndorsements = sqliteTable(
+  'meeting_endorsements',
+  {
+    id: text('id').primaryKey(),
+    meetingId: text('meeting_id')
+      .notNull()
+      .references(() => meetings.id, { onDelete: 'cascade' }),
+    fromUserId: text('from_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    toUserId: text('to_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('meeting_endorsements_unique').on(
+      table.meetingId,
+      table.fromUserId,
+      table.toUserId,
+    ),
+    index('meeting_endorsements_to_user_idx').on(table.toUserId),
+  ],
+);
+
 export const reports = sqliteTable(
   'reports',
   {

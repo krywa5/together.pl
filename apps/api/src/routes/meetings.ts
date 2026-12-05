@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import {
   createMeetingCommentSchema,
   createMeetingSchema,
+  endorseParticipantSchema,
   haversineDistanceKm,
   isMeetingArchived,
   isWithinRadiusKm,
@@ -17,7 +18,13 @@ import {
   type MeetingDetails,
   type MeetingSummary,
 } from '@together/shared';
-import { meetingComments, meetingResponses, meetings, users } from '../db/schema.js';
+import {
+  meetingComments,
+  meetingEndorsements,
+  meetingResponses,
+  meetings,
+  users,
+} from '../db/schema.js';
 import { buildAvatarUrl } from '../lib/avatar.js';
 import { getBlockedUserIds } from '../lib/blocks.js';
 import { requireAuthMiddleware } from '../lib/jwt.js';
@@ -293,6 +300,43 @@ const createCommentRoute = createRoute({
   },
 });
 
+const endorseParticipantRoute = createRoute({
+  method: 'post',
+  path: '/{id}/endorse',
+  tags: ['Meetings'],
+  summary: 'Wystawienie pozytywnego polecenia uczestnikowi lub organizatorowi po zakończonym spotkaniu',
+  middleware: [requireAuthMiddleware],
+  request: {
+    params: meetingIdParamSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: endorseParticipantSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Polecenie zapisane',
+      content: { 'application/json': { schema: meetingDetailsSchema } },
+    },
+    400: {
+      description: 'Nieprawidłowa operacja (np. spotkanie jeszcze trwa lub polecenie samego siebie)',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    401: {
+      description: 'Wymagane logowanie',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    403: {
+      description: 'Polecenia mogą wystawiać tylko uczestnicy i organizator spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+    404: {
+      description: 'Nie znaleziono spotkania',
+      content: { 'application/json': { schema: errorSchema } },
+    },
+  },
+});
+
 export interface MeetingsRouterOptions {
   awaitNotifications?: boolean;
 }
@@ -391,6 +435,19 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
           )
         : null;
 
+    const myEndorsedRows = currentUser
+      ? await db
+          .select({ toUserId: meetingEndorsements.toUserId })
+          .from(meetingEndorsements)
+          .where(
+            and(
+              eq(meetingEndorsements.meetingId, meetingId),
+              eq(meetingEndorsements.fromUserId, currentUser.id),
+            ),
+          )
+          .all()
+      : [];
+
     return {
       id: row.meeting.id,
       creatorId: row.meeting.creatorId,
@@ -414,6 +471,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       createdAt: row.meeting.createdAt,
       participants,
       comments,
+      myEndorsedUserIds: myEndorsedRows.map((e) => e.toUserId),
     };
   }
 
@@ -1121,6 +1179,96 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       },
       201,
     );
+  });
+
+  router.openapi(endorseParticipantRoute, async (c) => {
+    const user = c.get('user');
+    if (!user) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Wymagane logowanie.' }, 401);
+    }
+
+    const { id } = c.req.valid('param');
+    const { toUserId } = c.req.valid('json');
+    const db = c.get('db');
+
+    const meeting = await db.select().from(meetings).where(eq(meetings.id, id)).get();
+    if (!meeting) {
+      return c.json({ error: 'NOT_FOUND', message: 'Nie znaleziono spotkania.' }, 404);
+    }
+
+    if (meeting.status === 'CANCELLED') {
+      return c.json(
+        { error: 'MEETING_CANCELLED', message: 'Nie można oceniać anulowanego spotkania.' },
+        400,
+      );
+    }
+
+    if (!isMeetingArchived(meeting)) {
+      return c.json(
+        {
+          error: 'MEETING_NOT_ARCHIVED',
+          message: 'Polecenia można wystawiać dopiero po zakończeniu spotkania.',
+        },
+        400,
+      );
+    }
+
+    if (toUserId === user.id) {
+      return c.json(
+        { error: 'CANNOT_ENDORSE_SELF', message: 'Nie możesz polecić samego siebie.' },
+        400,
+      );
+    }
+
+    const acceptedRows = await db
+      .select({ userId: meetingResponses.userId })
+      .from(meetingResponses)
+      .where(
+        and(
+          eq(meetingResponses.meetingId, id),
+          eq(meetingResponses.decision, 'ACCEPTED'),
+        ),
+      )
+      .all();
+
+    const attendeeIds = new Set<string>([
+      meeting.creatorId,
+      ...acceptedRows.map((r) => r.userId),
+    ]);
+
+    if (!attendeeIds.has(user.id)) {
+      return c.json(
+        {
+          error: 'FORBIDDEN',
+          message: 'Polecenia mogą wystawiać tylko osoby, które brały udział w spotkaniu.',
+        },
+        403,
+      );
+    }
+
+    if (!attendeeIds.has(toUserId)) {
+      return c.json(
+        {
+          error: 'TARGET_NOT_PARTICIPANT',
+          message: 'Wskazana osoba nie brała udziału w tym spotkaniu.',
+        },
+        400,
+      );
+    }
+
+    await db
+      .insert(meetingEndorsements)
+      .values({
+        id: crypto.randomUUID(),
+        meetingId: id,
+        fromUserId: user.id,
+        toUserId,
+        createdAt: new Date().toISOString(),
+      })
+      .onConflictDoNothing();
+
+    const details = await buildMeetingDetails(db, id, user);
+    return c.json(details!, 200);
   });
 
   return router;

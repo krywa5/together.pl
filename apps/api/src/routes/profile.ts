@@ -8,7 +8,7 @@ import {
   uploadAvatarSchema,
   userProfileSchema,
 } from '@together/shared';
-import { meetingResponses, meetings, users } from '../db/schema.js';
+import { meetingEndorsements, meetingResponses, meetings, users } from '../db/schema.js';
 import { buildAvatarUrl, decodeAvatarDataUrl } from '../lib/avatar.js';
 import { hashPassword, verifyPassword } from '../lib/crypto.js';
 import { parseStringList, requireAuthMiddleware, toUserProfile } from '../lib/jwt.js';
@@ -296,8 +296,16 @@ export function createProfileRouter() {
       )
       .all();
 
+    const endorsements = await db
+      .select({ id: meetingEndorsements.id })
+      .from(meetingEndorsements)
+      .where(eq(meetingEndorsements.toUserId, id))
+      .all();
+
     const badges: string[] = [];
     if (row.emailVerified) badges.push('Zweryfikowany e-mail');
+    if (endorsements.length >= 1 && hosted.length >= 1) badges.push('Sprawdzony organizator');
+    if (endorsements.length >= 3) badges.push('Świetna atmosfera');
     if (hosted.length >= 3) badges.push('Aktywny organizator');
     if (attended.length >= 3) badges.push('Stały bywalec');
 
@@ -312,7 +320,7 @@ export function createProfileRouter() {
         emailVerified: Boolean(row.emailVerified),
         hostedCount: hosted.length,
         attendedCount: attended.length,
-        endorsementsCount: 0,
+        endorsementsCount: endorsements.length,
         badges,
         createdAt: row.createdAt,
       },

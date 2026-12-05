@@ -10,6 +10,7 @@ import {
   Group,
   Loader,
   Menu,
+  Paper,
   Stack,
   Text,
   Title,
@@ -25,10 +26,12 @@ import {
   IconEdit,
   IconFlag,
   IconFlame,
+  IconHeartHandshake,
   IconHistory,
   IconLogout2,
   IconMapPin,
   IconShare,
+  IconThumbUp,
   IconTrash,
   IconUsers,
   IconX,
@@ -44,6 +47,7 @@ import {
   useCancelMeeting,
   useCreateMeetingComment,
   useCurrentUser,
+  useEndorseParticipant,
   useLeaveMeeting,
   useMeetingDetails,
   useRespondToMeeting,
@@ -63,6 +67,7 @@ export function MeetingDetailsPage() {
   const leave = useLeaveMeeting();
   const cancel = useCancelMeeting();
   const createComment = useCreateMeetingComment();
+  const endorse = useEndorseParticipant();
   const [reportTarget, setReportTarget] = useState<{
     targetType: 'MEETING' | 'COMMENT';
     targetId: string;
@@ -472,6 +477,104 @@ export function MeetingDetailsPage() {
             </Group>
 
             <Divider />
+
+            {meeting.isArchived &&
+              meeting.status !== 'CANCELLED' &&
+              user &&
+              (meeting.isCreator || meeting.myDecision === 'ACCEPTED') && (() => {
+                const targets: Array<{
+                  userId: string;
+                  displayName: string;
+                  roleLabel: string;
+                }> = [];
+                if (!meeting.isCreator) {
+                  targets.push({
+                    userId: meeting.creatorId,
+                    displayName: meeting.creatorName,
+                    roleLabel: 'Organizator',
+                  });
+                }
+                for (const p of meeting.participants) {
+                  if (p.userId !== user.id) {
+                    targets.push({
+                      userId: p.userId,
+                      displayName: p.displayName,
+                      roleLabel: 'Uczestnik',
+                    });
+                  }
+                }
+                if (targets.length === 0) return null;
+
+                return (
+                  <>
+                    <Paper withBorder p="md" radius="md">
+                      <Stack gap="sm">
+                        <Group gap={8}>
+                          <IconHeartHandshake size={18} color="var(--mantine-color-teal-6)" />
+                          <Text fw={700} size="sm">
+                            Potwierdź udane spotkanie
+                          </Text>
+                        </Group>
+                        <Text size="xs" c="dimmed">
+                          Spotkanie się zakończyło — poleć osoby, z którymi świetnie spędziłeś(aś)
+                          czas. Polecenia budują zaufanie w społeczności.
+                        </Text>
+                        <Group gap="xs">
+                          {targets.map((target) => {
+                            const alreadyEndorsed = meeting.myEndorsedUserIds.includes(
+                              target.userId,
+                            );
+                            return (
+                              <Button
+                                key={target.userId}
+                                size="xs"
+                                variant={alreadyEndorsed ? 'light' : 'outline'}
+                                color="teal"
+                                disabled={alreadyEndorsed}
+                                loading={endorse.isPending}
+                                leftSection={
+                                  alreadyEndorsed ? (
+                                    <IconCheck size={14} />
+                                  ) : (
+                                    <IconThumbUp size={14} />
+                                  )
+                                }
+                                onClick={async () => {
+                                  try {
+                                    await endorse.mutateAsync({
+                                      meetingId: meeting.id,
+                                      toUserId: target.userId,
+                                    });
+                                    notifications.show({
+                                      title: 'Dodano polecenie',
+                                      message: `Polecono: ${target.displayName}`,
+                                      color: 'teal',
+                                    });
+                                  } catch (err) {
+                                    notifications.show({
+                                      title: 'Błąd',
+                                      message:
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'Nie udało się zapisać polecenia.',
+                                      color: 'red',
+                                    });
+                                  }
+                                }}
+                              >
+                                {alreadyEndorsed
+                                  ? `Polecono: ${target.displayName}`
+                                  : `Poleć ${target.displayName} (${target.roleLabel})`}
+                              </Button>
+                            );
+                          })}
+                        </Group>
+                      </Stack>
+                    </Paper>
+                    <Divider />
+                  </>
+                );
+              })()}
 
             <MeetingCommentsSection
               comments={meeting.comments}
