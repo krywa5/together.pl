@@ -1492,4 +1492,44 @@ describe('together.pl API integration tests', () => {
       arrivalEtaMinutes: null,
     });
   });
+
+  it('searches meetings case-insensitively by title, description, location, and creator', async () => {
+    const host = await registerUser('search-host@together.pl', 'Sylwia');
+
+    await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({
+        title: 'Siatkówka plażowa',
+        description: 'Gramy na boisku nad Wisłą',
+        mode: 'NOW',
+        category: 'SPORT',
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Plaża Poniatówka, Warszawa',
+      }),
+    });
+
+    await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({
+        title: 'Kawa specialty',
+        description: 'Spokojna rozmowa o książkach',
+        mode: 'NOW',
+        category: 'COFFEE',
+        lat: 50.06,
+        lng: 19.94,
+        locationName: 'Kazimierz, Kraków',
+      }),
+    });
+
+    const krakowRes = await apiRequest('/api/v1/meetings?q=krak%C3%B3w');
+    const krakow = (await krakowRes.json()) as { meetings: Array<{ title: string }> };
+    expect(krakow.meetings.map((m) => m.title)).toEqual(['Kawa specialty']);
+
+    const sportRes = await apiRequest('/api/v1/meetings?q=SIATK%C3%93WKA');
+    const sport = (await sportRes.json()) as { meetings: Array<{ title: string }> };
+    expect(sport.meetings.map((m) => m.title)).toEqual(['Siatkówka plażowa']);
+  });
 });

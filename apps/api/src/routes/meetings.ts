@@ -648,6 +648,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       refLat !== null && refLng !== null ? { lat: refLat, lng: refLng } : null;
 
     const now = new Date();
+    const searchQuery = query.q?.trim().toLowerCase() || '';
     const blockedIds = currentUser
       ? await getBlockedUserIds(db, currentUser.id)
       : new Set<string>();
@@ -656,6 +657,13 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
     for (const row of rows) {
       if (blockedIds.has(row.meeting.creatorId)) {
         continue;
+      }
+      if (searchQuery) {
+        const haystack =
+          `${row.meeting.title} ${row.meeting.description} ${row.meeting.locationName} ${row.creatorName}`.toLowerCase();
+        if (!haystack.includes(searchQuery)) {
+          continue;
+        }
       }
       const isCreator = currentUser?.id === row.meeting.creatorId;
       const myDecision = myDecisionMap.get(row.meeting.id) ?? null;

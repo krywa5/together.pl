@@ -276,6 +276,7 @@ export const listMeetingsQuerySchema = z.object({
   radiusKm: z.coerce.number().min(0).max(100).optional(),
   mode: meetingModeSchema.optional(),
   category: meetingCategorySchema.optional(),
+  q: z.string().trim().max(100).optional(),
   includeRejected: z
     .union([z.literal('true'), z.literal('false')])
     .transform((v) => v === 'true')

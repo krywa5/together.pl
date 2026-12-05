@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Alert,
   Button,
+  CloseButton,
   Grid,
   Group,
   Loader,
@@ -12,9 +13,11 @@ import {
   Stack,
   Switch,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core';
-import { IconBell, IconInfoCircle, IconMapPinPlus } from '@tabler/icons-react';
+import { useDebouncedValue } from '@mantine/hooks';
+import { IconBell, IconInfoCircle, IconMapPinPlus, IconSearch } from '@tabler/icons-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import {
@@ -38,6 +41,8 @@ export function ExplorePage() {
   const { data: user } = useCurrentUser();
   const [filter, setFilter] = useState<FilterTab>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<MeetingCategory | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch] = useDebouncedValue(searchQuery, 250);
   const [onlyWithinMyRadius, setOnlyWithinMyRadius] = useState(false);
 
   const hasHome = user?.homeLat !== null && user?.homeLng !== null && user !== null && user !== undefined;
@@ -47,6 +52,7 @@ export function ExplorePage() {
       | MeetingMode
       | undefined,
     category: categoryFilter ?? undefined,
+    q: debouncedSearch.trim() || undefined,
     onlyArchived: filter === 'ARCHIVED' ? true : undefined,
     lat: onlyWithinMyRadius && hasHome ? (user.homeLat ?? undefined) : undefined,
     lng: onlyWithinMyRadius && hasHome ? (user.homeLng ?? undefined) : undefined,
@@ -179,6 +185,23 @@ export function ExplorePage() {
                 { value: 'SCHEDULED', label: 'Zaplanowane' },
                 { value: 'ARCHIVED', label: 'Archiwalne' },
               ]}
+            />
+
+            <TextInput
+              size="xs"
+              placeholder="Szukaj po frazie, miejscu lub mieście..."
+              leftSection={<IconSearch size={14} />}
+              rightSection={
+                searchQuery ? (
+                  <CloseButton
+                    size="xs"
+                    aria-label="Wyczyść wyszukiwanie"
+                    onClick={() => setSearchQuery('')}
+                  />
+                ) : null
+              }
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.currentTarget.value)}
             />
 
             <Group gap="sm" align="center" justify="space-between" wrap="wrap">

@@ -1,11 +1,21 @@
+import { useMemo, useState } from 'react';
 import { Box, Button, Paper, Stack, Text } from '@mantine/core';
-import { Circle, MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
+import {
+  Circle,
+  MapContainer,
+  Marker,
+  Popup,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from 'react-leaflet';
 import L from 'leaflet';
 import {
   formatDistanceKm,
   getEffectiveRadiusKm,
   type MeetingSummary,
 } from '@together/shared';
+import { clusterGeoItems } from '../lib/cluster';
 
 export interface MeetingsMapProps {
   meetings: MeetingSummary[];
@@ -25,6 +35,133 @@ function pinIcon(variant: 'now' | 'scheduled' | 'home') {
     iconAnchor: [17, 34],
     popupAnchor: [0, -34],
   });
+}
+
+function clusterIcon(count: number, hasLiveNow: boolean) {
+  return L.divIcon({
+    className: '',
+    html: `<div class="together-cluster${hasLiveNow ? ' together-cluster--has-now' : ''}">${count}</div>`,
+    iconSize: [40, 40],
+    iconAnchor: [20, 20],
+    popupAnchor: [0, -22],
+  });
+}
+
+function ClusteredMarkers({
+  meetings,
+  onSelectMeeting,
+}: {
+  meetings: MeetingSummary[];
+  onSelectMeeting?: (meeting: MeetingSummary) => void;
+}) {
+  const map = useMap();
+  const [viewportTick, setViewportTick] = useState(0);
+
+  useMapEvents({
+    zoomend: () => setViewportTick((t) => t + 1),
+    moveend: () => setViewportTick((t) => t + 1),
+  });
+
+  const zoom = map.getZoom();
+  const clusters = useMemo(() => {
+    void viewportTick;
+    if (meetings.length <= 1) {
+      return meetings.map((m) => ({
+        id: m.id,
+        lat: m.lat,
+        lng: m.lng,
+        items: [m],
+      }));
+    }
+    return clusterGeoItems(
+      meetings,
+      (lat, lng) => {
+        const pt = map.latLngToLayerPoint([lat, lng]);
+        return { x: pt.x, y: pt.y };
+      },
+      zoom >= 16 ? 18 : 48,
+    );
+  }, [map, meetings, viewportTick, zoom]);
+
+  return (
+    <>
+      {clusters.map((cluster) => {
+        if (cluster.items.length === 1) {
+          const meeting = cluster.items[0]!;
+          return (
+            <Marker
+              key={meeting.id}
+              position={[meeting.lat, meeting.lng]}
+              icon={pinIcon(meeting.mode === 'NOW' ? 'now' : 'scheduled')}
+            >
+              <Popup>
+                <Stack gap={4} miw={180}>
+                  <Text fw={700} size="sm">
+                    {meeting.title}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {meeting.locationName}
+                    {meeting.distanceKm !== null
+                      ? ` · ${formatDistanceKm(meeting.distanceKm)}`
+                      : ''}
+                  </Text>
+                  <Button
+                    size="xs"
+                    variant="light"
+                    color="teal"
+                    mt={4}
+                    onClick={() => onSelectMeeting?.(meeting)}
+                  >
+                    Otwórz szczegóły
+                  </Button>
+                </Stack>
+              </Popup>
+            </Marker>
+          );
+        }
+
+        const hasLiveNow = cluster.items.some((m) => m.mode === 'NOW' && !m.isArchived);
+        return (
+          <Marker
+            key={`cluster-${cluster.id}`}
+            position={[cluster.lat, cluster.lng]}
+            icon={clusterIcon(cluster.items.length, hasLiveNow)}
+            eventHandlers={{
+              click: () => {
+                if (zoom < 16) {
+                  map.flyTo([cluster.lat, cluster.lng], Math.min(zoom + 2, 16), {
+                    duration: 0.45,
+                  });
+                }
+              },
+            }}
+          >
+            {zoom >= 16 && (
+              <Popup>
+                <Stack gap={6} miw={200}>
+                  <Text fw={700} size="xs" c="dimmed">
+                    Spotkania w tym miejscu ({cluster.items.length})
+                  </Text>
+                  {cluster.items.map((m) => (
+                    <Button
+                      key={m.id}
+                      size="xs"
+                      variant="light"
+                      color={m.mode === 'NOW' ? 'orange' : 'teal'}
+                      justify="flex-start"
+                      onClick={() => onSelectMeeting?.(m)}
+                    >
+                      {m.title}
+                    </Button>
+                  ))}
+                </Stack>
+              </Popup>
+            )}
+          </Marker>
+        );
+      })}
+    </>
+  );
 }
 
 export function MeetingsMap({
@@ -80,36 +217,7 @@ export function MeetingsMap({
             </>
           )}
 
-          {meetings.map((meeting) => (
-            <Marker
-              key={meeting.id}
-              position={[meeting.lat, meeting.lng]}
-              icon={pinIcon(meeting.mode === 'NOW' ? 'now' : 'scheduled')}
-            >
-              <Popup>
-                <Stack gap={4} miw={180}>
-                  <Text fw={700} size="sm">
-                    {meeting.title}
-                  </Text>
-                  <Text size="xs" c="dimmed">
-                    {meeting.locationName}
-                    {meeting.distanceKm !== null
-                      ? ` · ${formatDistanceKm(meeting.distanceKm)}`
-                      : ''}
-                  </Text>
-                  <Button
-                    size="xs"
-                    variant="light"
-                    color="teal"
-                    mt={4}
-                    onClick={() => onSelectMeeting?.(meeting)}
-                  >
-                    Otwórz szczegóły
-                  </Button>
-                </Stack>
-              </Popup>
-            </Marker>
-          ))}
+          <ClusteredMarkers meetings={meetings} onSelectMeeting={onSelectMeeting} />
         </MapContainer>
       </Box>
     </Paper>
