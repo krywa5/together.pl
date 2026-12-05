@@ -1,8 +1,10 @@
 import type {
   AuthResponse,
+  BlockedUserSummary,
   ChangePasswordInput,
   CreateMeetingCommentInput,
   CreateMeetingInput,
+  CreateReportInput,
   ForgotPasswordInput,
   LoginInput,
   MeetingCategory,
@@ -187,6 +189,29 @@ export const apiClient = {
 
   getPublicProfile(userId: string): Promise<PublicUserProfile> {
     return request<PublicUserProfile>(`/api/v1/users/${encodeURIComponent(userId)}/profile`);
+  },
+
+  createReport(input: CreateReportInput): Promise<{ id: string; ok: boolean }> {
+    return request<{ id: string; ok: boolean }>('/api/v1/safety/reports', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  listBlockedUsers(): Promise<{ blocks: BlockedUserSummary[] }> {
+    return request<{ blocks: BlockedUserSummary[] }>('/api/v1/safety/blocks');
+  },
+
+  blockUser(userId: string): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>(`/api/v1/safety/blocks/${encodeURIComponent(userId)}`, {
+      method: 'POST',
+    });
+  },
+
+  unblockUser(userId: string): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>(`/api/v1/safety/blocks/${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+    });
   },
 
   listMeetings(params: ListMeetingsParams = {}): Promise<{ meetings: MeetingSummary[] }> {

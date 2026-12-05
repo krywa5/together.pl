@@ -7,6 +7,7 @@ import {
 } from '@together/shared';
 import type { AppDb } from '../db/index.js';
 import { users, meetingResponses, type MeetingRow } from '../db/schema.js';
+import { getBlockedUserIds } from '../lib/blocks.js';
 import { parseNotificationCategories } from '../lib/jwt.js';
 import {
   buildMeetingUpdatedEmail,
@@ -46,9 +47,11 @@ export async function notifyNearbyUsers(params: {
     )
     .all();
 
+  const blockedIds = await getBlockedUserIds(db, meeting.creatorId);
   let notifiedCount = 0;
 
   for (const candidate of candidates) {
+    if (blockedIds.has(candidate.id)) continue;
     if (candidate.homeLat === null || candidate.homeLng === null) continue;
     const candidateCoords = { lat: candidate.homeLat, lng: candidate.homeLng };
     const meetingCoords = { lat: meeting.lat, lng: meeting.lng };

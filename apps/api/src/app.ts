@@ -8,6 +8,7 @@ import { createAuthRouter } from './routes/auth.js';
 import { createSettingsRouter } from './routes/settings.js';
 import { createProfileRouter } from './routes/profile.js';
 import { createMeetingsRouter } from './routes/meetings.js';
+import { createSafetyRouter } from './routes/safety.js';
 import { createDevRouter } from './routes/dev.js';
 import type { AppBindings } from './types.js';
 
@@ -75,6 +76,7 @@ export function createApp(options: CreateAppOptions = {}) {
     '/api/v1/meetings',
     createMeetingsRouter({ awaitNotifications: options.awaitNotifications }),
   );
+  app.route('/api/v1/safety', createSafetyRouter());
   app.route('/api/v1/dev', createDevRouter());
 
   app.doc('/api/v1/doc', {

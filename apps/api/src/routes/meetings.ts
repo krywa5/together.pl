@@ -19,6 +19,7 @@ import {
 } from '@together/shared';
 import { meetingComments, meetingResponses, meetings, users } from '../db/schema.js';
 import { buildAvatarUrl } from '../lib/avatar.js';
+import { getBlockedUserIds } from '../lib/blocks.js';
 import { requireAuthMiddleware } from '../lib/jwt.js';
 import {
   notifyCreatorOnJoin,
@@ -352,7 +353,13 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       .orderBy(asc(meetingComments.createdAt))
       .all();
 
-    const comments: MeetingComment[] = commentRows.map((cRow) => {
+    const blockedIds = currentUser
+      ? await getBlockedUserIds(db, currentUser.id)
+      : new Set<string>();
+
+    const comments: MeetingComment[] = commentRows
+      .filter((cRow) => !blockedIds.has(cRow.comment.authorId))
+      .map((cRow) => {
       const authorRole: CommentAuthorRole =
         cRow.comment.authorId === row.meeting.creatorId
           ? 'CREATOR'
@@ -465,9 +472,15 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       refLat !== null && refLng !== null ? { lat: refLat, lng: refLng } : null;
 
     const now = new Date();
+    const blockedIds = currentUser
+      ? await getBlockedUserIds(db, currentUser.id)
+      : new Set<string>();
     const result: MeetingSummary[] = [];
 
     for (const row of rows) {
+      if (blockedIds.has(row.meeting.creatorId)) {
+        continue;
+      }
       const isCreator = currentUser?.id === row.meeting.creatorId;
       const myDecision = myDecisionMap.get(row.meeting.id) ?? null;
       const archived = isMeetingArchived(row.meeting, now);
@@ -639,6 +652,17 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         {
           error: 'CREATOR_CANNOT_RESPOND',
           message: 'Jesteś twórcą tego spotkania.',
+        },
+        400,
+      );
+    }
+
+    const blockedIds = await getBlockedUserIds(db, user.id);
+    if (blockedIds.has(meeting.creatorId)) {
+      return c.json(
+        {
+          error: 'USER_BLOCKED',
+          message: 'Nie możesz dołączyć do tego spotkania z powodu blokady.',
         },
         400,
       );

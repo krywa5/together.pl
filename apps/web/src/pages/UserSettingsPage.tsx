@@ -6,28 +6,35 @@ import {
   Container,
   Group,
   Loader,
+  Paper,
   Stack,
   Text,
   Title,
 } from '@mantine/core';
-import { IconCheck, IconLock, IconMailForward } from '@tabler/icons-react';
-import { Link } from '@tanstack/react-router';
+import { IconCheck, IconLock, IconMailForward, IconUserCheck } from '@tabler/icons-react';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import type { ChangePasswordInput, UpdateProfileInput } from '@together/shared';
 import {
+  useBlockedUsers,
   useChangePassword,
   useCurrentUser,
   useDeleteAvatar,
   useResendVerification,
+  useUnblockUser,
   useUpdateProfile,
   useUploadAvatar,
 } from '../api/hooks';
+import { UserAvatar } from '../components/UserAvatar';
 import { AvatarSettingsSection } from '../features/profile/AvatarSettingsSection';
 import { ChangePasswordForm } from '../features/profile/ChangePasswordForm';
 import { ProfileSettingsForm } from '../features/profile/ProfileSettingsForm';
 
 export function UserSettingsPage() {
+  const navigate = useNavigate();
   const { data: user, isLoading } = useCurrentUser();
+  const { data: blockedUsers } = useBlockedUsers(Boolean(user));
+  const unblockUser = useUnblockUser();
   const updateProfile = useUpdateProfile();
   const uploadAvatar = useUploadAvatar();
   const deleteAvatar = useDeleteAvatar();
@@ -205,6 +212,68 @@ export function UserSettingsPage() {
               isSubmitting={changePassword.isPending}
               serverError={changePassword.error?.message ?? null}
             />
+          </Stack>
+        </Card>
+
+        <Card padding="xl" shadow="sm">
+          <Stack gap="md">
+            <div>
+              <Title order={4}>Zablokowani użytkownicy</Title>
+              <Text size="xs" c="dimmed">
+                Nie widzisz spotkań, komentarzy ani powiadomień od zablokowanych osób — i odwrotnie.
+              </Text>
+            </div>
+            {!blockedUsers || blockedUsers.blocks.length === 0 ? (
+              <Text size="sm" c="dimmed">
+                Nikogo nie blokujesz.
+              </Text>
+            ) : (
+              <Stack gap="xs">
+                {blockedUsers.blocks.map((blocked) => (
+                  <Paper key={blocked.userId} withBorder p="sm" radius="md">
+                    <Group justify="space-between" align="center" wrap="wrap">
+                      <Group
+                        gap="sm"
+                        style={{ cursor: 'pointer' }}
+                        onClick={() =>
+                          void navigate({
+                            to: '/users/$userId',
+                            params: { userId: blocked.userId },
+                          })
+                        }
+                      >
+                        <UserAvatar
+                          name={blocked.displayName}
+                          avatarUrl={blocked.avatarUrl}
+                          size="sm"
+                          color="gray"
+                        />
+                        <Text fw={600} size="sm">
+                          {blocked.displayName}
+                        </Text>
+                      </Group>
+                      <Button
+                        size="xs"
+                        variant="light"
+                        color="teal"
+                        leftSection={<IconUserCheck size={14} />}
+                        loading={unblockUser.isPending}
+                        onClick={async () => {
+                          await unblockUser.mutateAsync(blocked.userId);
+                          notifications.show({
+                            title: 'Odblokowano użytkownika',
+                            message: `${blocked.displayName} został(a) usunięty(a) z listy zablokowanych.`,
+                            color: 'teal',
+                          });
+                        }}
+                      >
+                        Odblokuj
+                      </Button>
+                    </Group>
+                  </Paper>
+                ))}
+              </Stack>
+            )}
           </Stack>
         </Card>
       </Stack>

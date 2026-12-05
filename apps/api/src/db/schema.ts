@@ -109,6 +109,42 @@ export const meetingComments = sqliteTable(
   ],
 );
 
+export const reports = sqliteTable(
+  'reports',
+  {
+    id: text('id').primaryKey(),
+    reporterId: text('reporter_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    targetType: text('target_type', { enum: ['MEETING', 'COMMENT', 'USER'] }).notNull(),
+    targetId: text('target_id').notNull(),
+    reason: text('reason', {
+      enum: ['SPAM', 'HARASSMENT', 'INAPPROPRIATE', 'FAKE', 'OTHER'],
+    }).notNull(),
+    details: text('details').notNull().default(''),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('reports_target_idx').on(table.targetType, table.targetId)],
+);
+
+export const userBlocks = sqliteTable(
+  'user_blocks',
+  {
+    id: text('id').primaryKey(),
+    blockerId: text('blocker_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blockedId: text('blocked_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('user_blocks_unique').on(table.blockerId, table.blockedId),
+    index('user_blocks_blocked_idx').on(table.blockedId),
+  ],
+);
+
 export const authTokens = sqliteTable(
   'auth_tokens',
   {

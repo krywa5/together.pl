@@ -1,4 +1,5 @@
 import {
+  ActionIcon,
   Alert,
   Badge,
   Button,
@@ -7,11 +8,13 @@ import {
   Stack,
   Text,
   Textarea,
+  Tooltip,
 } from '@mantine/core';
 import {
   IconAlertCircle,
   IconCheck,
   IconCrown,
+  IconFlag,
   IconLock,
   IconMessageCircle,
   IconSend,
@@ -28,9 +31,11 @@ import { UserAvatar } from '../../components/UserAvatar';
 export interface MeetingCommentsSectionProps {
   comments: MeetingComment[];
   isAuthenticated: boolean;
+  currentUserId?: string;
   onAddComment: (values: CreateMeetingCommentInput) => void | Promise<void>;
   onLoginClick?: () => void;
   onAuthorClick?: (userId: string) => void;
+  onReportComment?: (commentId: string, authorName: string) => void;
   isSubmitting?: boolean;
   serverError?: string | null;
 }
@@ -51,9 +56,11 @@ function formatCommentDatePl(iso: string): string {
 export function MeetingCommentsSection({
   comments,
   isAuthenticated,
+  currentUserId,
   onAddComment,
   onLoginClick,
   onAuthorClick,
+  onReportComment,
   isSubmitting = false,
   serverError = null,
 }: MeetingCommentsSectionProps) {
@@ -149,9 +156,24 @@ export function MeetingCommentsSection({
                     )}
                   </Group>
 
-                  <Text size="xs" c="dimmed">
-                    {formatCommentDatePl(comment.createdAt)}
-                  </Text>
+                  <Group gap={6} wrap="nowrap">
+                    <Text size="xs" c="dimmed">
+                      {formatCommentDatePl(comment.createdAt)}
+                    </Text>
+                    {isAuthenticated && onReportComment && comment.authorId !== currentUserId && (
+                      <Tooltip label="Zgłoś komentarz">
+                        <ActionIcon
+                          variant="subtle"
+                          color="gray"
+                          size="sm"
+                          aria-label="Zgłoś komentarz"
+                          onClick={() => onReportComment(comment.id, comment.authorName)}
+                        >
+                          <IconFlag size={14} />
+                        </ActionIcon>
+                      </Tooltip>
+                    )}
+                  </Group>
                 </Group>
 
                 <Text size="sm" style={{ whiteSpace: 'pre-wrap' }}>

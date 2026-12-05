@@ -3,6 +3,7 @@ import type {
   ChangePasswordInput,
   CreateMeetingCommentInput,
   CreateMeetingInput,
+  CreateReportInput,
   ForgotPasswordInput,
   LoginInput,
   MeetingDecision,
@@ -17,6 +18,7 @@ import { apiClient, type ListMeetingsParams } from './client';
 
 export const queryKeys = {
   me: ['auth', 'me'] as const,
+  blocks: ['safety', 'blocks'] as const,
   publicProfile: (userId: string) => ['users', 'profile', userId] as const,
   meetings: (params: ListMeetingsParams) => ['meetings', 'list', params] as const,
   meeting: (id: string) => ['meetings', 'detail', id] as const,
@@ -138,6 +140,42 @@ export function usePublicProfile(userId: string) {
     queryKey: queryKeys.publicProfile(userId),
     queryFn: () => apiClient.getPublicProfile(userId),
     enabled: Boolean(userId),
+  });
+}
+
+export function useCreateReport() {
+  return useMutation({
+    mutationFn: (input: CreateReportInput) => apiClient.createReport(input),
+  });
+}
+
+export function useBlockedUsers(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.blocks,
+    queryFn: () => apiClient.listBlockedUsers(),
+    enabled,
+  });
+}
+
+export function useBlockUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => apiClient.blockUser(userId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.blocks });
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
+  });
+}
+
+export function useUnblockUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => apiClient.unblockUser(userId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.blocks });
+      void qc.invalidateQueries({ queryKey: ['meetings'] });
+    },
   });
 }
 

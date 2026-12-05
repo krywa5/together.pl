@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Alert,
   Badge,
@@ -16,18 +17,34 @@ import {
 import {
   IconArrowLeft,
   IconAward,
+  IconBan,
   IconCalendarEvent,
   IconCheck,
+  IconFlag,
   IconHeartHandshake,
+  IconUserCheck,
   IconUsers,
 } from '@tabler/icons-react';
 import { Link, useParams } from '@tanstack/react-router';
-import { usePublicProfile } from '../api/hooks';
+import { notifications } from '@mantine/notifications';
+import {
+  useBlockedUsers,
+  useBlockUser,
+  useCurrentUser,
+  usePublicProfile,
+  useUnblockUser,
+} from '../api/hooks';
+import { ReportModal } from '../components/ReportModal';
 import { UserAvatar } from '../components/UserAvatar';
 
 export function PublicProfilePage() {
   const { userId } = useParams({ from: '/users/$userId' });
+  const { data: currentUser } = useCurrentUser();
   const { data: profile, isLoading, error } = usePublicProfile(userId);
+  const { data: blockedUsers } = useBlockedUsers(Boolean(currentUser));
+  const blockUser = useBlockUser();
+  const unblockUser = useUnblockUser();
+  const [reportOpen, setReportOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -52,10 +69,39 @@ export function PublicProfilePage() {
     year: 'numeric',
   }).format(new Date(profile.createdAt));
 
+  const isOwnProfile = currentUser?.id === profile.id;
+  const isBlocked = Boolean(blockedUsers?.blocks.some((b) => b.userId === profile.id));
+
+  const handleToggleBlock = async () => {
+    try {
+      if (isBlocked) {
+        await unblockUser.mutateAsync(profile.id);
+        notifications.show({
+          title: 'Odblokowano użytkownika',
+          message: `Ponownie widzisz spotkania i komentarze użytkownika ${profile.displayName}.`,
+          color: 'teal',
+        });
+      } else {
+        await blockUser.mutateAsync(profile.id);
+        notifications.show({
+          title: 'Zablokowano użytkownika',
+          message: `Nie będziesz widzieć spotkań ani komentarzy użytkownika ${profile.displayName}.`,
+          color: 'gray',
+        });
+      }
+    } catch (err) {
+      notifications.show({
+        title: 'Błąd',
+        message: err instanceof Error ? err.message : 'Nie udało się zmienić blokady.',
+        color: 'red',
+      });
+    }
+  };
+
   return (
     <Container size="sm" py="sm">
       <Stack gap="md">
-        <Group>
+        <Group justify="space-between" wrap="wrap">
           <Button
             component={Link}
             to="/"
@@ -65,6 +111,30 @@ export function PublicProfilePage() {
           >
             Wróć do spotkań
           </Button>
+
+          {currentUser && !isOwnProfile && (
+            <Group gap="xs">
+              <Button
+                variant={isBlocked ? 'light' : 'subtle'}
+                color={isBlocked ? 'teal' : 'gray'}
+                size="xs"
+                leftSection={isBlocked ? <IconUserCheck size={14} /> : <IconBan size={14} />}
+                loading={blockUser.isPending || unblockUser.isPending}
+                onClick={() => void handleToggleBlock()}
+              >
+                {isBlocked ? 'Odblokuj' : 'Zablokuj'}
+              </Button>
+              <Button
+                variant="subtle"
+                color="red"
+                size="xs"
+                leftSection={<IconFlag size={14} />}
+                onClick={() => setReportOpen(true)}
+              >
+                Zgłoś użytkownika
+              </Button>
+            </Group>
+          )}
         </Group>
 
         <Card padding="xl" shadow="sm">
@@ -177,6 +247,14 @@ export function PublicProfilePage() {
           </Stack>
         </Card>
       </Stack>
+
+      <ReportModal
+        opened={reportOpen}
+        onClose={() => setReportOpen(false)}
+        targetType="USER"
+        targetId={profile.id}
+        targetLabel={profile.displayName}
+      />
     </Container>
   );
 }

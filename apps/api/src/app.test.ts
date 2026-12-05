@@ -1049,4 +1049,115 @@ describe('together.pl API integration tests', () => {
     expect(pub.age).toBe(24);
     expect(pub.hostedCount).toBe(1);
   });
+
+  it('supports reporting content and bidirectional user blocking across meetings, comments, and notifications', async () => {
+    const alice = await registerUser('safe-alice@together.pl', 'Alicja');
+    const bob = await registerUser('safe-bob@together.pl', 'Bartek');
+
+    // Bob enables nearby notifications at Warsaw
+    await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token: bob.token,
+      body: JSON.stringify({
+        notificationsEnabled: true,
+        notificationRadiusKm: 10,
+        homeLat: 52.2297,
+        homeLng: 21.0122,
+        homeLocationLabel: 'Warszawa',
+      }),
+    });
+
+    // Alice creates a meeting and comments
+    const mRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: alice.token,
+      body: JSON.stringify({
+        title: 'Spacer nad Wisłą',
+        mode: 'NOW',
+        category: 'WALK',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Bulwary',
+      }),
+    });
+    const meeting = (await mRes.json()) as { id: string };
+
+    await apiRequest(`/api/v1/meetings/${meeting.id}/comments`, {
+      method: 'POST',
+      token: alice.token,
+      body: JSON.stringify({ content: 'Czekam przy schodkach' }),
+    });
+
+    // Bob reports the meeting -> 201
+    const reportRes = await apiRequest('/api/v1/safety/reports', {
+      method: 'POST',
+      token: bob.token,
+      body: JSON.stringify({
+        targetType: 'MEETING',
+        targetId: meeting.id,
+        reason: 'SPAM',
+        details: 'Wygląda na reklamę',
+      }),
+    });
+    expect(reportRes.status).toBe(201);
+
+    // Bob blocks Alice
+    const blockRes = await apiRequest(`/api/v1/safety/blocks/${alice.user.id}`, {
+      method: 'POST',
+      token: bob.token,
+    });
+    expect(blockRes.status).toBe(200);
+
+    // Blocked list includes Alice
+    const blocksList = await apiRequest('/api/v1/safety/blocks', { token: bob.token });
+    expect(blocksList.status).toBe(200);
+    const blocks = (await blocksList.json()) as { blocks: Array<{ userId: string }> };
+    expect(blocks.blocks.map((b) => b.userId)).toEqual([alice.user.id]);
+
+    // Bob no longer sees Alice's meeting in listing
+    const listForBob = await apiRequest('/api/v1/meetings', { token: bob.token });
+    const listData = (await listForBob.json()) as { meetings: Array<{ id: string }> };
+    expect(listData.meetings.some((m) => m.id === meeting.id)).toBe(false);
+
+    // Bob cannot join Alice's meeting (400 USER_BLOCKED) and doesn't see her comments
+    const joinBlocked = await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: bob.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    expect(joinBlocked.status).toBe(400);
+
+    const detailsForBob = await apiRequest(`/api/v1/meetings/${meeting.id}`, { token: bob.token });
+    const detailsData = (await detailsForBob.json()) as { comments: Array<{ id: string }> };
+    expect(detailsData.comments).toHaveLength(0);
+
+    // Alice creates another nearby meeting -> Bob should NOT receive a nearby email
+    emailService.sent.length = 0;
+    await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: alice.token,
+      body: JSON.stringify({
+        title: 'Drugie spotkanie Alicji',
+        mode: 'NOW',
+        category: 'COFFEE',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Centrum',
+      }),
+    });
+    expect(
+      emailService.sent.filter((e) => e.kind === 'NEARBY_MEETING' && e.to === 'safe-bob@together.pl'),
+    ).toHaveLength(0);
+
+    // Bob unblocks Alice -> meetings & comments visible again
+    const unblockRes = await apiRequest(`/api/v1/safety/blocks/${alice.user.id}`, {
+      method: 'DELETE',
+      token: bob.token,
+    });
+    expect(unblockRes.status).toBe(200);
+
+    const listAfterUnblock = await apiRequest('/api/v1/meetings', { token: bob.token });
+    const afterData = (await listAfterUnblock.json()) as { meetings: Array<{ id: string }> };
+    expect(afterData.meetings.some((m) => m.id === meeting.id)).toBe(true);
+  });
 });

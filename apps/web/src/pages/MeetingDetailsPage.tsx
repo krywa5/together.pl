@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Alert,
   Anchor,
@@ -22,6 +23,7 @@ import {
   IconClock,
   IconDownload,
   IconEdit,
+  IconFlag,
   IconFlame,
   IconHistory,
   IconLogout2,
@@ -47,6 +49,7 @@ import {
   useRespondToMeeting,
 } from '../api/hooks';
 import { MeetingsMap } from '../components/MeetingsMap';
+import { ReportModal } from '../components/ReportModal';
 import { UserAvatar } from '../components/UserAvatar';
 import { MeetingCommentsSection } from '../features/meetings/MeetingCommentsSection';
 import { buildGoogleCalendarUrl, downloadIcsFile } from '../lib/calendar';
@@ -60,6 +63,11 @@ export function MeetingDetailsPage() {
   const leave = useLeaveMeeting();
   const cancel = useCancelMeeting();
   const createComment = useCreateMeetingComment();
+  const [reportTarget, setReportTarget] = useState<{
+    targetType: 'MEETING' | 'COMMENT';
+    targetId: string;
+    targetLabel: string;
+  } | null>(null);
 
   if (isLoading) {
     return (
@@ -218,6 +226,24 @@ export function MeetingDetailsPage() {
                   </Menu.Item>
                 </Menu.Dropdown>
               </Menu>
+            )}
+
+            {user && !meeting.isCreator && (
+              <Button
+                variant="subtle"
+                color="red"
+                size="xs"
+                leftSection={<IconFlag size={14} />}
+                onClick={() =>
+                  setReportTarget({
+                    targetType: 'MEETING',
+                    targetId: meeting.id,
+                    targetLabel: `spotkanie „${meeting.title}”`,
+                  })
+                }
+              >
+                Zgłoś
+              </Button>
             )}
           </Group>
         </Group>
@@ -450,11 +476,19 @@ export function MeetingDetailsPage() {
             <MeetingCommentsSection
               comments={meeting.comments}
               isAuthenticated={Boolean(user)}
+              currentUserId={user?.id}
               isSubmitting={createComment.isPending}
               serverError={createComment.error?.message ?? null}
               onLoginClick={() => void navigate({ to: '/login' })}
               onAuthorClick={(userId) =>
                 void navigate({ to: '/users/$userId', params: { userId } })
+              }
+              onReportComment={(commentId, authorName) =>
+                setReportTarget({
+                  targetType: 'COMMENT',
+                  targetId: commentId,
+                  targetLabel: `komentarz (${authorName})`,
+                })
               }
               onAddComment={async (values) => {
                 await createComment.mutateAsync({
@@ -466,6 +500,16 @@ export function MeetingDetailsPage() {
           </Stack>
         </Card>
       </Stack>
+
+      {reportTarget && (
+        <ReportModal
+          opened={Boolean(reportTarget)}
+          onClose={() => setReportTarget(null)}
+          targetType={reportTarget.targetType}
+          targetId={reportTarget.targetId}
+          targetLabel={reportTarget.targetLabel}
+        />
+      )}
     </Container>
   );
 }
