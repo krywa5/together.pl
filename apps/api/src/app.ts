@@ -59,7 +59,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/api/*', async (c, next) => {
     const db = createDb(c.env.DB);
     c.set('db', db);
-    c.set('emailService', options.emailService ?? createEmailService(c.env, db));
+    c.set('emailService', options.emailService ?? createEmailService(c.env, db, c.req.url));
     await next();
   });
 

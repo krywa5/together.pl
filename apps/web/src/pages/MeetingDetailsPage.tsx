@@ -159,7 +159,10 @@ export function MeetingDetailsPage() {
           await cancel.mutateAsync(meeting.id);
           notifications.show({
             title: 'Spotkanie anulowane',
-            message: 'Spotkanie zostało zdjęte z mapy.',
+            message:
+              meeting.acceptedCount > 0
+                ? 'Spotkanie zostało zdjęte z mapy, a zapisani uczestnicy otrzymali powiadomienie e-mail.'
+                : 'Spotkanie zostało zdjęte z mapy.',
             color: 'gray',
           });
           void navigate({ to: '/' });
@@ -387,6 +390,12 @@ export function MeetingDetailsPage() {
                     Anulowane
                   </Badge>
                 )}
+
+                {meeting.myDecision === 'REJECTED' && (
+                  <Badge color="gray" variant="outline" size="lg" leftSection={<IconX size={14} />}>
+                    Odrzucone przez Ciebie
+                  </Badge>
+                )}
               </Group>
 
               <Group gap={6}>
@@ -502,11 +511,11 @@ export function MeetingDetailsPage() {
                   etaMinutes: number | null;
                   color: string;
                 }> = [
-                  { label: 'Już idę (10 min)', status: 'ON_THE_WAY', etaMinutes: 10, color: 'blue' },
-                  { label: 'Już idę (20 min)', status: 'ON_THE_WAY', etaMinutes: 20, color: 'blue' },
-                  { label: 'Jestem na miejscu', status: 'ARRIVED', etaMinutes: null, color: 'green' },
-                  { label: 'Spóźnię się (15 min)', status: 'LATE', etaMinutes: 15, color: 'orange' },
-                ];
+                    { label: 'Już idę (10 min)', status: 'ON_THE_WAY', etaMinutes: 10, color: 'blue' },
+                    { label: 'Już idę (20 min)', status: 'ON_THE_WAY', etaMinutes: 20, color: 'blue' },
+                    { label: 'Jestem na miejscu', status: 'ARRIVED', etaMinutes: null, color: 'green' },
+                    { label: 'Spóźnię się (15 min)', status: 'LATE', etaMinutes: 15, color: 'orange' },
+                  ];
 
                 return (
                   <Paper withBorder p="md" radius="md">
@@ -628,7 +637,9 @@ export function MeetingDetailsPage() {
                         loading={respond.isPending}
                         onClick={() => void handleRespond('ACCEPTED')}
                       >
-                        Akceptuj i dołącz
+                        {meeting.myDecision === 'REJECTED'
+                          ? 'Zmień zdanie i dołącz'
+                          : 'Akceptuj i dołącz'}
                       </Button>
                       {meeting.status === 'FULL' && !meeting.isArchived && (
                         <Button
@@ -685,17 +696,19 @@ export function MeetingDetailsPage() {
                             : 'Powiadom, gdy zwolni się miejsce'}
                         </Button>
                       )}
-                      <Button
-                        color="gray"
-                        variant="light"
-                        size="md"
-                        leftSection={<IconX size={18} />}
-                        disabled={meeting.status === 'CANCELLED' || meeting.isArchived}
-                        loading={respond.isPending}
-                        onClick={() => void handleRespond('REJECTED')}
-                      >
-                        Odrzuć
-                      </Button>
+                      {meeting.myDecision !== 'REJECTED' && (
+                        <Button
+                          color="gray"
+                          variant="light"
+                          size="md"
+                          leftSection={<IconX size={18} />}
+                          disabled={meeting.status === 'CANCELLED' || meeting.isArchived}
+                          loading={respond.isPending}
+                          onClick={() => void handleRespond('REJECTED')}
+                        >
+                          Odrzuć
+                        </Button>
+                      )}
                     </>
                   )}
                 </Group>

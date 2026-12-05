@@ -249,6 +249,7 @@ export const emailLogs = sqliteTable(
         'PARTICIPANT_JOINED',
         'PARTICIPANT_LEFT',
         'MEETING_UPDATED',
+        'MEETING_CANCELLED',
         'NEW_COMMENT',
         'MEETING_REMINDER',
         'WAITLIST_SPOT_OPEN',

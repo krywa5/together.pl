@@ -38,6 +38,7 @@ import {
   notifyCreatorOnLeave,
   notifyNearbyUsers,
   notifyOnNewComment,
+  notifyParticipantsOnCancel,
   notifyParticipantsOnUpdate,
   notifyWaitlistSpotOpen,
 } from '../services/meetingNotifications.js';
@@ -1180,10 +1181,33 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       );
     }
 
+    if (meeting.status === 'CANCELLED') {
+      return c.json({ ok: true }, 200);
+    }
+
     await db
       .update(meetings)
       .set({ status: 'CANCELLED' })
       .where(eq(meetings.id, id));
+
+    const appUrl = c.env.APP_URL || new URL(c.req.url).origin;
+    const cancelNotifyTask = notifyParticipantsOnCancel({
+      db,
+      emailService: c.get('emailService'),
+      meeting,
+      creatorName: user.displayName,
+      appUrl,
+    });
+
+    if (options.awaitNotifications) {
+      await cancelNotifyTask;
+    } else {
+      try {
+        c.executionCtx.waitUntil(cancelNotifyTask);
+      } catch {
+        await cancelNotifyTask;
+      }
+    }
 
     return c.json({ ok: true }, 200);
   });

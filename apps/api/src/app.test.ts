@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createApp } from './app.js';
 import { createDb } from './db/index.js';
-import type { EmailMessage, EmailService } from './services/email.js';
+import {
+  createEmailService,
+  DevEmailService,
+  GmailSmtpEmailService,
+  type EmailMessage,
+  type EmailService,
+} from './services/email.js';
 import { sendUpcomingMeetingReminders } from './services/meetingNotifications.js';
 import { createInMemoryD1 } from './test/inMemoryD1.js';
 import type { Env } from './types.js';
@@ -1629,5 +1635,105 @@ describe('together.pl API integration tests', () => {
       },
     );
     expect(badCallback.status).toBe(400);
+  });
+
+  it('emails accepted participants once with MEETING_CANCELLED when creator cancels a meeting', async () => {
+    const host = await registerUser('canc-host@together.pl', 'Marek');
+    const p1 = await registerUser('canc-p1@together.pl', 'Ola');
+    const p2 = await registerUser('canc-p2@together.pl', 'Paweł');
+    const rejected = await registerUser('canc-rej@together.pl', 'Tomek');
+
+    const mRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: host.token,
+      body: JSON.stringify({
+        title: 'Bieganie w sobotę',
+        mode: 'SCHEDULED',
+        category: 'SPORT',
+        startsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        lat: 52.23,
+        lng: 21.01,
+        locationName: 'Park Skaryszewski',
+      }),
+    });
+    const meeting = (await mRes.json()) as { id: string };
+
+    await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: p1.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: p2.token,
+      body: JSON.stringify({ decision: 'ACCEPTED' }),
+    });
+    await apiRequest(`/api/v1/meetings/${meeting.id}/respond`, {
+      method: 'POST',
+      token: rejected.token,
+      body: JSON.stringify({ decision: 'REJECTED' }),
+    });
+
+    emailService.sent.length = 0;
+
+    // Cancel meeting -> Ola & Paweł get MEETING_CANCELLED; Marek (host) & Tomek (rejected) do not
+    const delRes = await apiRequest(`/api/v1/meetings/${meeting.id}`, {
+      method: 'DELETE',
+      token: host.token,
+    });
+    expect(delRes.status).toBe(200);
+
+    const cancelEmails = emailService.sent.filter((e) => e.kind === 'MEETING_CANCELLED');
+    expect(cancelEmails.map((e) => e.to).sort()).toEqual([
+      'canc-p1@together.pl',
+      'canc-p2@together.pl',
+    ]);
+    expect(cancelEmails[0]?.subject).toContain('Bieganie w sobotę');
+
+    // Second cancel call is idempotent -> no duplicate emails
+    emailService.sent.length = 0;
+    const secondDel = await apiRequest(`/api/v1/meetings/${meeting.id}`, {
+      method: 'DELETE',
+      token: host.token,
+    });
+    expect(secondDel.status).toBe(200);
+    expect(emailService.sent.filter((e) => e.kind === 'MEETING_CANCELLED')).toHaveLength(0);
+  });
+
+  it('never uses real SMTP in local dev and enables GmailSmtpEmailService only in production', () => {
+    const appDb = createDb(db);
+    const prodEnv: Env = {
+      DB: db,
+      JWT_SECRET: 'secret',
+      APP_URL: 'https://together-pl.krywa5.workers.dev',
+      EMAIL_PROVIDER: 'gmail-smtp',
+      GMAIL_USER: 'sender@gmail.com',
+      GMAIL_APP_PASS: 'abcd efgh ijkl mnop',
+      GMAIL_FROM_NAME: 'together.pl',
+    };
+
+    // Production URL + gmail-smtp + credentials -> real GmailSmtpEmailService
+    expect(
+      createEmailService(prodEnv, appDb, 'https://together-pl.krywa5.workers.dev/api/v1/meetings'),
+    ).toBeInstanceOf(GmailSmtpEmailService);
+
+    // Localhost request URL -> ALWAYS DevEmailService, even with gmail-smtp & secrets set
+    expect(
+      createEmailService(prodEnv, appDb, 'http://localhost:8787/api/v1/meetings'),
+    ).toBeInstanceOf(DevEmailService);
+
+    // Localhost APP_URL (e.g. local cron) -> ALWAYS DevEmailService
+    expect(
+      createEmailService({ ...prodEnv, APP_URL: 'http://localhost:5173' }, appDb),
+    ).toBeInstanceOf(DevEmailService);
+
+    // Explicit EMAIL_PROVIDER=dev -> DevEmailService
+    expect(
+      createEmailService(
+        { ...prodEnv, EMAIL_PROVIDER: 'dev' },
+        appDb,
+        'https://together-pl.krywa5.workers.dev/api/v1/meetings',
+      ),
+    ).toBeInstanceOf(DevEmailService);
   });
 });

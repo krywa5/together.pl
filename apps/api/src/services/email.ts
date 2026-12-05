@@ -1,4 +1,3 @@
-import nodemailer from 'nodemailer';
 import { formatDistanceKm, formatDurationMinutes } from '@together/shared';
 import type { AppDb } from '../db/index.js';
 import { emailLogs } from '../db/schema.js';
@@ -9,6 +8,7 @@ export type EmailKind =
   | 'PARTICIPANT_JOINED'
   | 'PARTICIPANT_LEFT'
   | 'MEETING_UPDATED'
+  | 'MEETING_CANCELLED'
   | 'NEW_COMMENT'
   | 'MEETING_REMINDER'
   | 'WAITLIST_SPOT_OPEN'
@@ -308,6 +308,62 @@ export function buildMeetingUpdatedEmail(params: {
   };
 }
 
+export function buildMeetingCancelledEmail(params: {
+  recipientEmail: string;
+  recipientName: string;
+  creatorName: string;
+  title: string;
+  locationName: string;
+  mode: 'NOW' | 'SCHEDULED';
+  startsAt: string;
+  appUrl: string;
+}): EmailMessage {
+  const exploreUrl = params.appUrl.replace(/\/$/, '');
+  const timingLabel =
+    params.mode === 'NOW'
+      ? 'Spotkanie „Już tu jestem”'
+      : `Termin: ${formatDatePl(params.startsAt)}`;
+  const subject = `[together.pl] Spotkanie „${params.title}” zostało anulowane`;
+  const text = [
+    `Cześć ${params.recipientName}!`,
+    '',
+    `${params.creatorName} anulował(a) spotkanie „${params.title}” (${params.locationName}, ${timingLabel}).`,
+    '',
+    `Możesz poszukać innych spotkań w swojej okolicy:`,
+    exploreUrl,
+    '',
+    '— zespół together.pl',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; margin: 0 auto; color: #1f2937;">
+      <h2 style="color: #dc2626; margin-bottom: 8px;">Spotkanie zostało anulowane</h2>
+      <p>Cześć <strong>${escapeHtml(params.recipientName)}</strong>!</p>
+      <p>
+        <strong>${escapeHtml(params.creatorName)}</strong> anulował(a) spotkanie, na które byłeś(aś) zapisany(a):
+      </p>
+      <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 16px; margin: 16px 0;">
+        <h3 style="margin: 0 0 8px 0; color: #991b1b;">${escapeHtml(params.title)}</h3>
+        <p style="margin: 4px 0;"><strong>Miejsce:</strong> ${escapeHtml(params.locationName)}</p>
+        <p style="margin: 4px 0;"><strong>Kiedy:</strong> ${escapeHtml(timingLabel)}</p>
+      </div>
+      <p style="margin: 24px 0;">
+        <a href="${escapeHtml(exploreUrl)}" style="background: #0d9488; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600;">
+          Znajdź inne spotkania w okolicy
+        </a>
+      </p>
+    </div>
+  `.trim();
+
+  return {
+    to: params.recipientEmail,
+    subject,
+    text,
+    html,
+    kind: 'MEETING_CANCELLED',
+  };
+}
+
 export function buildNewCommentEmail(params: {
   recipientEmail: string;
   recipientName: string;
@@ -580,24 +636,32 @@ export class GmailSmtpEmailService implements EmailService {
     const id = crypto.randomUUID();
     const createdAt = new Date().toISOString();
 
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: {
-        user: this.config.user,
-        pass: this.config.appPass,
-      },
-    });
-
     try {
-      await transporter.sendMail({
-        from: `"${this.config.fromName}" <${this.config.user}>`,
-        to: message.to,
-        subject: message.subject,
-        text: message.text,
-        html: message.html,
-      });
+      const { WorkerMailer } = await import('worker-mailer');
+      await WorkerMailer.send(
+        {
+          host: 'smtp.gmail.com',
+          port: 465,
+          secure: true,
+          authType: 'plain',
+          credentials: {
+            username: this.config.user.trim(),
+            password: this.config.appPass.replace(/\s+/g, ''),
+          },
+          socketTimeoutMs: 15_000,
+          responseTimeoutMs: 15_000,
+        },
+        {
+          from: {
+            name: this.config.fromName,
+            email: this.config.user.trim(),
+          },
+          to: message.to,
+          subject: message.subject,
+          text: message.text,
+          html: message.html,
+        },
+      );
 
       await this.db.insert(emailLogs).values({
         id,
@@ -626,10 +690,29 @@ export class GmailSmtpEmailService implements EmailService {
   }
 }
 
-export function createEmailService(env: Env, db: AppDb): EmailService {
-  if (env.EMAIL_PROVIDER === 'gmail-smtp' && env.GMAIL_USER && env.GMAIL_APP_PASS) {
+function isLocalhostUrl(urlStr?: string): boolean {
+  if (!urlStr) return false;
+  try {
+    const { hostname } = new URL(urlStr);
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  } catch {
+    return false;
+  }
+}
+
+export function createEmailService(env: Env, db: AppDb, requestUrl?: string): EmailService {
+  // Never send real emails in local development (even if Gmail secrets exist in .dev.vars)
+  if (isLocalhostUrl(requestUrl) || isLocalhostUrl(env.APP_URL)) {
+    return new DevEmailService(db);
+  }
+
+  if (
+    env.EMAIL_PROVIDER === 'gmail-smtp' &&
+    env.GMAIL_USER?.trim() &&
+    env.GMAIL_APP_PASS?.trim()
+  ) {
     return new GmailSmtpEmailService(db, {
-      user: env.GMAIL_USER,
+      user: env.GMAIL_USER.trim(),
       appPass: env.GMAIL_APP_PASS,
       fromName: env.GMAIL_FROM_NAME || 'together.pl',
     });

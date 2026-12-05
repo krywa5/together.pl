@@ -16,6 +16,7 @@ import {
 import { getBlockedUserIds } from '../lib/blocks.js';
 import { parseNotificationCategories } from '../lib/jwt.js';
 import {
+  buildMeetingCancelledEmail,
   buildMeetingReminderEmail,
   buildMeetingUpdatedEmail,
   buildNearbyMeetingEmail,
@@ -202,6 +203,47 @@ export async function notifyParticipantsOnUpdate(params: {
       appUrl,
     });
     await emailService.send(email);
+  }
+
+  return acceptedParticipants.length;
+}
+
+export async function notifyParticipantsOnCancel(params: {
+  db: AppDb;
+  emailService: EmailService;
+  meeting: MeetingRow;
+  creatorName: string;
+  appUrl: string;
+}): Promise<number> {
+  const { db, emailService, meeting, creatorName, appUrl } = params;
+  const acceptedParticipants = await db
+    .select({
+      email: users.email,
+      displayName: users.displayName,
+    })
+    .from(meetingResponses)
+    .innerJoin(users, eq(meetingResponses.userId, users.id))
+    .where(
+      and(
+        eq(meetingResponses.meetingId, meeting.id),
+        eq(meetingResponses.decision, 'ACCEPTED'),
+      ),
+    )
+    .all();
+
+  for (const participant of acceptedParticipants) {
+    await emailService.send(
+      buildMeetingCancelledEmail({
+        recipientEmail: participant.email,
+        recipientName: participant.displayName,
+        creatorName,
+        title: meeting.title,
+        locationName: meeting.locationName,
+        mode: meeting.mode,
+        startsAt: meeting.startsAt,
+        appUrl,
+      }),
+    );
   }
 
   return acceptedParticipants.length;

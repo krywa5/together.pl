@@ -60,6 +60,7 @@ export function MeetingCard({
   const isFull = meeting.status === 'FULL';
   const isArchived = meeting.isArchived;
   const isAccepted = meeting.myDecision === 'ACCEPTED';
+  const isRejected = meeting.myDecision === 'REJECTED';
   const categoryMeta = MEETING_CATEGORY_META[meeting.category];
   const ageRangeLabel = formatAgeRange(meeting.ageMin, meeting.ageMax);
   const capacityLabel =
@@ -73,7 +74,7 @@ export function MeetingCard({
       shadow={highlighted ? 'md' : 'xs'}
       style={{
         borderColor: highlighted ? 'var(--mantine-color-teal-5)' : undefined,
-        opacity: isArchived ? 0.84 : 1,
+        opacity: isArchived || isRejected ? 0.84 : 1,
         backgroundColor: isArchived
           ? 'light-dark(var(--mantine-color-gray-0), var(--mantine-color-dark-7))'
           : undefined,
@@ -146,6 +147,12 @@ export function MeetingCard({
             {isFull && (
               <Badge color="gray" variant="filled">
                 Komplet miejsc
+              </Badge>
+            )}
+
+            {isRejected && (
+              <Badge color="gray" variant="outline" leftSection={<IconX size={12} />}>
+                Odrzucone
               </Badge>
             )}
           </Group>
@@ -226,21 +233,23 @@ export function MeetingCard({
               </Group>
             ) : (
               <>
-                <Tooltip
-                  label="Zaloguj się, aby odpowiedzieć na spotkanie"
-                  disabled={isAuthenticated}
-                >
-                  <Button
-                    size="xs"
-                    variant="subtle"
-                    color="gray"
-                    leftSection={<IconX size={14} />}
-                    disabled={isResponding}
-                    onClick={() => onReject?.(meeting.id)}
+                {!isRejected && (
+                  <Tooltip
+                    label="Zaloguj się, aby odpowiedzieć na spotkanie"
+                    disabled={isAuthenticated}
                   >
-                    Odrzuć
-                  </Button>
-                </Tooltip>
+                    <Button
+                      size="xs"
+                      variant="subtle"
+                      color="gray"
+                      leftSection={<IconX size={14} />}
+                      disabled={isResponding}
+                      onClick={() => onReject?.(meeting.id)}
+                    >
+                      Odrzuć
+                    </Button>
+                  </Tooltip>
+                )}
                 <Tooltip
                   label={
                     !isAuthenticated
@@ -259,7 +268,7 @@ export function MeetingCard({
                     loading={isResponding}
                     onClick={() => onAccept?.(meeting.id)}
                   >
-                    Akceptuj
+                    {isRejected ? 'Zmień zdanie i dołącz' : 'Akceptuj'}
                   </Button>
                 </Tooltip>
               </>

@@ -45,6 +45,7 @@ export function ExplorePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch] = useDebouncedValue(searchQuery, 250);
   const [onlyWithinMyRadius, setOnlyWithinMyRadius] = useState(false);
+  const [showRejected, setShowRejected] = useState(false);
 
   const hasHome = user?.homeLat !== null && user?.homeLng !== null && user !== null && user !== undefined;
 
@@ -54,6 +55,7 @@ export function ExplorePage() {
       | undefined,
     category: categoryFilter ?? undefined,
     q: debouncedSearch.trim() || undefined,
+    includeRejected: user && showRejected ? true : undefined,
     onlyArchived: filter === 'ARCHIVED' ? true : undefined,
     lat: onlyWithinMyRadius && hasHome ? (user.homeLat ?? undefined) : undefined,
     lng: onlyWithinMyRadius && hasHome ? (user.homeLng ?? undefined) : undefined,
@@ -229,6 +231,16 @@ export function ExplorePage() {
                   checked={onlyWithinMyRadius}
                   onChange={(e) => setOnlyWithinMyRadius(e.currentTarget.checked)}
                   label={`Tylko w moim promieniu (${user.notificationRadiusKm} km)`}
+                />
+              )}
+
+              {user && (
+                <Switch
+                  size="xs"
+                  color="gray"
+                  checked={showRejected}
+                  onChange={(e) => setShowRejected(e.currentTarget.checked)}
+                  label="Pokaż odrzucone"
                 />
               )}
             </Group>

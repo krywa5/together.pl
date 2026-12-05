@@ -91,7 +91,9 @@ export function showConfirmCancelMeetingToast({
   onConfirm,
 }: ConfirmCancelToastOptions): void {
   const participantsInfo =
-    acceptedCount > 0 ? ` Do spotkania zapisało się już ${acceptedCount} os.` : '';
+    acceptedCount > 0
+      ? ` Do spotkania zapisało się już ${acceptedCount} os. — otrzymają powiadomienie e-mail.`
+      : '';
 
   showActionConfirmToast({
     toastId: `confirm-cancel-${meetingId}`,

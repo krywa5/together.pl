@@ -20,6 +20,7 @@
     ]
   },
   "vars": {
+    "APP_URL": "https://together-pl.krywa5.workers.dev",
     "EMAIL_PROVIDER": "gmail-smtp",
     "GMAIL_FROM_NAME": "together.pl"
   },

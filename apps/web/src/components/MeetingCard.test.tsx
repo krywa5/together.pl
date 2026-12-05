@@ -126,4 +126,23 @@ describe('MeetingCard', () => {
     await user.click(screen.getByRole('button', { name: /wypisz się/i }));
     expect(onLeave).toHaveBeenCalledWith('m-123');
   });
+
+  it('shows Rejected badge and allows changing mind to join', async () => {
+    const user = userEvent.setup();
+    const onAccept = vi.fn();
+
+    renderWithMantine(
+      <MeetingCard
+        meeting={{ ...sampleMeeting, myDecision: 'REJECTED' }}
+        isAuthenticated={true}
+        onAccept={onAccept}
+      />,
+    );
+
+    expect(screen.getByText('Odrzucone')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /odrzuć/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /zmień zdanie i dołącz/i }));
+    expect(onAccept).toHaveBeenCalledWith('m-123');
+  });
 });
