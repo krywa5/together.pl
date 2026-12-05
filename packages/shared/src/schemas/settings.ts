@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { meetingCategorySchema } from './meetings.js';
 
 export const MIN_NOTIFICATION_RADIUS_KM = 0;
 export const MAX_NOTIFICATION_RADIUS_KM = 100;
@@ -19,6 +20,7 @@ export const updateSettingsSchema = z
     homeLat: z.number().min(-90).max(90).nullable(),
     homeLng: z.number().min(-180).max(180).nullable(),
     homeLocationLabel: z.string().trim().max(120).nullable(),
+    notificationCategories: z.array(meetingCategorySchema).default([]),
   })
   .refine(
     (data) =>

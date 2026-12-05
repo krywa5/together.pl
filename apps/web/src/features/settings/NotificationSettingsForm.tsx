@@ -1,9 +1,14 @@
 import type { ReactNode } from 'react';
-import { Alert, Box, Button, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { Alert, Box, Button, MultiSelect, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { IconAlertCircle, IconDeviceFloppy } from '@tabler/icons-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
-import { updateSettingsSchema, type UpdateSettingsInput } from '@together/shared';
+import {
+  MEETING_CATEGORY_LIST,
+  updateSettingsSchema,
+  type MeetingCategory,
+  type UpdateSettingsInput,
+} from '@together/shared';
 import { LocationPickerMap, type SelectedLocation } from '../../components/LocationPickerMap';
 import { RadiusSlider } from '../../components/RadiusSlider';
 
@@ -88,6 +93,23 @@ export function NotificationSettingsForm({
               value={field.value}
               onChange={field.onChange}
               disabled={!notificationsEnabled}
+            />
+          )}
+        />
+
+        <Controller
+          name="notificationCategories"
+          control={control}
+          render={({ field }) => (
+            <MultiSelect
+              label="Interesujące kategorie spotkań (opcjonalnie)"
+              description="Pozostaw puste, aby otrzymywać powiadomienia ze wszystkich kategorii."
+              placeholder="Wszystkie kategorie"
+              disabled={!notificationsEnabled}
+              clearable
+              data={MEETING_CATEGORY_LIST.map((c) => ({ value: c.value, label: c.label }))}
+              value={field.value ?? []}
+              onChange={(vals) => field.onChange(vals as MeetingCategory[])}
             />
           )}
         />

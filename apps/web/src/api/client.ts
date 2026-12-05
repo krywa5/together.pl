@@ -4,6 +4,7 @@ import type {
   CreateMeetingCommentInput,
   CreateMeetingInput,
   LoginInput,
+  MeetingCategory,
   MeetingComment,
   MeetingDecision,
   MeetingDetails,
@@ -69,6 +70,7 @@ export interface ListMeetingsParams {
   lng?: number;
   radiusKm?: number;
   mode?: MeetingMode;
+  category?: MeetingCategory;
   includeRejected?: boolean;
   includeArchived?: boolean;
   onlyArchived?: boolean;
@@ -159,6 +161,7 @@ export const apiClient = {
     if (params.lng !== undefined) search.set('lng', String(params.lng));
     if (params.radiusKm !== undefined) search.set('radiusKm', String(params.radiusKm));
     if (params.mode) search.set('mode', params.mode);
+    if (params.category) search.set('category', params.category);
     if (params.includeRejected) search.set('includeRejected', 'true');
     if (params.includeArchived) search.set('includeArchived', 'true');
     if (params.onlyArchived) search.set('onlyArchived', 'true');

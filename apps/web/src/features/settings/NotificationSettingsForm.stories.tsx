@@ -9,6 +9,7 @@ const meta: Meta<typeof NotificationSettingsForm> = {
     initialValues: {
       notificationsEnabled: true,
       notificationRadiusKm: 12,
+      notificationCategories: ['WALK', 'COFFEE'],
       homeLat: 52.2297,
       homeLng: 21.0122,
       homeLocationLabel: 'Warszawa, Śródmieście',

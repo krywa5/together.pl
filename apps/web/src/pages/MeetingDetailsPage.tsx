@@ -26,7 +26,11 @@ import {
 } from '@tabler/icons-react';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
-import { formatDistanceKm, formatDurationMinutes } from '@together/shared';
+import {
+  formatDistanceKm,
+  formatDurationMinutes,
+  MEETING_CATEGORY_META,
+} from '@together/shared';
 import {
   useCancelMeeting,
   useCreateMeetingComment,
@@ -138,6 +142,14 @@ export function MeetingDetailsPage() {
                     {formattedDate}
                   </Badge>
                 )}
+
+                <Badge
+                  color={MEETING_CATEGORY_META[meeting.category].color}
+                  variant="dot"
+                  size="lg"
+                >
+                  {MEETING_CATEGORY_META[meeting.category].label}
+                </Badge>
 
                 {meeting.distanceKm !== null && (
                   <Badge color="blue" variant="outline" size="lg">

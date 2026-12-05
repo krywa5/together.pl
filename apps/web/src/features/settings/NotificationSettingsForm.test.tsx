@@ -14,6 +14,7 @@ describe('NotificationSettingsForm', () => {
         initialValues={{
           notificationsEnabled: true,
           notificationRadiusKm: 15,
+          notificationCategories: [],
           homeLat: 52.2297,
           homeLng: 21.0122,
           homeLocationLabel: 'Warszawa',

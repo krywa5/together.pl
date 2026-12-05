@@ -19,6 +19,7 @@ export const users = sqliteTable(
       .notNull()
       .default(true),
     notificationRadiusKm: integer('notification_radius_km').notNull().default(10),
+    notificationCategories: text('notification_categories').notNull().default('[]'),
     homeLat: real('home_lat'),
     homeLng: real('home_lng'),
     homeLocationLabel: text('home_location_label'),
@@ -43,6 +44,11 @@ export const meetings = sqliteTable(
     title: text('title').notNull(),
     description: text('description').notNull().default(''),
     mode: text('mode', { enum: ['NOW', 'SCHEDULED'] }).notNull(),
+    category: text('category', {
+      enum: ['WALK', 'COFFEE', 'SPORT', 'BOARD_GAMES', 'COWORKING', 'CULTURE', 'OTHER'],
+    })
+      .notNull()
+      .default('OTHER'),
     startsAt: text('starts_at').notNull(),
     durationMinutes: integer('duration_minutes'),
     lat: real('lat').notNull(),

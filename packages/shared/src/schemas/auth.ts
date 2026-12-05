@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { meetingCategorySchema } from './meetings.js';
 import {
   displayNameModeSchema,
   firstNameSchema,
@@ -45,6 +46,7 @@ export const userProfileSchema = z.object({
   avatarUrl: z.string().nullable(),
   notificationsEnabled: z.boolean(),
   notificationRadiusKm: z.number().int().min(0).max(100),
+  notificationCategories: z.array(meetingCategorySchema),
   homeLat: z.number().nullable(),
   homeLng: z.number().nullable(),
   homeLocationLabel: z.string().nullable(),

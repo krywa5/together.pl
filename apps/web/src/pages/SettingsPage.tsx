@@ -58,6 +58,7 @@ export function SettingsPage() {
             initialValues={{
               notificationsEnabled: user.notificationsEnabled,
               notificationRadiusKm: user.notificationRadiusKm,
+              notificationCategories: user.notificationCategories,
               homeLat: user.homeLat,
               homeLng: user.homeLng,
               homeLocationLabel: user.homeLocationLabel,

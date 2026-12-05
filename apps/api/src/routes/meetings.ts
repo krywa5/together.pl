@@ -361,6 +361,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       title: row.meeting.title,
       description: row.meeting.description,
       mode: row.meeting.mode,
+      category: row.meeting.category,
       startsAt: row.meeting.startsAt,
       durationMinutes: row.meeting.durationMinutes ?? null,
       lat: row.meeting.lat,
@@ -387,6 +388,9 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
     const conditions = [ne(meetings.status, 'CANCELLED')];
     if (query.mode) {
       conditions.push(eq(meetings.mode, query.mode));
+    }
+    if (query.category) {
+      conditions.push(eq(meetings.category, query.category));
     }
     if (query.mine && currentUser) {
       conditions.push(eq(meetings.creatorId, currentUser.id));
@@ -472,6 +476,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         title: row.meeting.title,
         description: row.meeting.description,
         mode: row.meeting.mode,
+        category: row.meeting.category,
         startsAt: row.meeting.startsAt,
         durationMinutes: row.meeting.durationMinutes ?? null,
         lat: row.meeting.lat,
@@ -534,6 +539,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       title: body.title,
       description: body.description ?? '',
       mode: body.mode,
+      category: body.category ?? 'OTHER',
       startsAt,
       durationMinutes: body.durationMinutes ?? null,
       lat: body.lat,
@@ -842,6 +848,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       title: body.title,
       description: body.description ?? '',
       mode: body.mode,
+      category: body.category ?? 'OTHER',
       startsAt: nextStartsAt,
       durationMinutes: body.durationMinutes ?? null,
       lat: body.lat,
@@ -857,6 +864,7 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         title: updatedMeeting.title,
         description: updatedMeeting.description,
         mode: updatedMeeting.mode,
+        category: updatedMeeting.category,
         startsAt: updatedMeeting.startsAt,
         durationMinutes: updatedMeeting.durationMinutes,
         lat: updatedMeeting.lat,

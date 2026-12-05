@@ -789,4 +789,90 @@ describe('together.pl API integration tests', () => {
     });
     expect(newLogin.status).toBe(200);
   });
+
+  it('filters meetings by category and respects user notificationCategories preferences', async () => {
+    const creator = await registerUser('cat-creator@together.pl', 'Adam');
+    const sportFan = await registerUser('sport@together.pl', 'Borys');
+    const allFan = await registerUser('all@together.pl', 'Celina');
+
+    // Sport fan wants only SPORT notifications
+    await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token: sportFan.token,
+      body: JSON.stringify({
+        notificationsEnabled: true,
+        notificationRadiusKm: 10,
+        notificationCategories: ['SPORT'],
+        homeLat: 52.2297,
+        homeLng: 21.0122,
+        homeLocationLabel: 'Warszawa',
+      }),
+    });
+
+    // All fan wants all categories (empty array)
+    await apiRequest('/api/v1/users/me/settings', {
+      method: 'PATCH',
+      token: allFan.token,
+      body: JSON.stringify({
+        notificationsEnabled: true,
+        notificationRadiusKm: 10,
+        notificationCategories: [],
+        homeLat: 52.2297,
+        homeLng: 21.0122,
+        homeLocationLabel: 'Warszawa',
+      }),
+    });
+
+    // Create a COFFEE meeting -> only allFan should be notified (not sportFan!)
+    const coffeeRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Kawa na Mokotowie',
+        mode: 'NOW',
+        category: 'COFFEE',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Kawiarnia',
+      }),
+    });
+    expect(coffeeRes.status).toBe(201);
+    const coffee = (await coffeeRes.json()) as { id: string; category: string };
+    expect(coffee.category).toBe('COFFEE');
+
+    expect(
+      emailService.sent.filter((e) => e.kind === 'NEARBY_MEETING').map((e) => e.to),
+    ).toEqual(['all@together.pl']);
+
+    // Create a SPORT meeting -> BOTH sportFan and allFan should be notified
+    emailService.sent.length = 0;
+    const sportRes = await apiRequest('/api/v1/meetings', {
+      method: 'POST',
+      token: creator.token,
+      body: JSON.stringify({
+        title: 'Bieganie w parku',
+        mode: 'NOW',
+        category: 'SPORT',
+        lat: 52.2297,
+        lng: 21.0122,
+        locationName: 'Park',
+      }),
+    });
+    expect(sportRes.status).toBe(201);
+    const sport = (await sportRes.json()) as { id: string };
+
+    expect(
+      emailService.sent
+        .filter((e) => e.kind === 'NEARBY_MEETING')
+        .map((e) => e.to)
+        .sort(),
+    ).toEqual(['all@together.pl', 'sport@together.pl']);
+
+    // Filter list by category=SPORT -> returns only the SPORT meeting
+    const filteredRes = await apiRequest('/api/v1/meetings?category=SPORT');
+    const filteredIds = (
+      (await filteredRes.json()) as { meetings: Array<{ id: string }> }
+    ).meetings.map((m) => m.id);
+    expect(filteredIds).toEqual([sport.id]);
+  });
 });

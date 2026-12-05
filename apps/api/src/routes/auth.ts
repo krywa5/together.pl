@@ -156,6 +156,7 @@ export function createAuthRouter() {
       displayName,
       notificationsEnabled: true,
       notificationRadiusKm: 10,
+      notificationCategories: '[]',
       homeLat: null,
       homeLng: null,
       homeLocationLabel: null,

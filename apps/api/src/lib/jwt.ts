@@ -2,13 +2,30 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { sign, verify } from 'hono/jwt';
 import { eq } from 'drizzle-orm';
-import type { UserProfile } from '@together/shared';
+import {
+  meetingCategorySchema,
+  type MeetingCategory,
+  type UserProfile,
+} from '@together/shared';
 import { users, type UserRow } from '../db/schema.js';
 import type { AppBindings } from '../types.js';
 import { buildAvatarUrl } from './avatar.js';
 
 export const AUTH_COOKIE_NAME = 'together_session';
 const TOKEN_TTL_SECONDS = 60 * 60 * 24 * 14; // 14 days
+
+export function parseNotificationCategories(raw: string | null | undefined): MeetingCategory[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is MeetingCategory =>
+      meetingCategorySchema.safeParse(item).success,
+    );
+  } catch {
+    return [];
+  }
+}
 
 export function toUserProfile(row: UserRow): UserProfile {
   return {
@@ -22,6 +39,7 @@ export function toUserProfile(row: UserRow): UserProfile {
     avatarUrl: buildAvatarUrl(row.id, row.avatarUpdatedAt),
     notificationsEnabled: Boolean(row.notificationsEnabled),
     notificationRadiusKm: row.notificationRadiusKm,
+    notificationCategories: parseNotificationCategories(row.notificationCategories),
     homeLat: row.homeLat ?? null,
     homeLng: row.homeLng ?? null,
     homeLocationLabel: row.homeLocationLabel ?? null,

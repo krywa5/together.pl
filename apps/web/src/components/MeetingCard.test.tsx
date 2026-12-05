@@ -12,6 +12,7 @@ const sampleMeeting: MeetingSummary = {
   title: 'Spacer po parku',
   description: 'Szukam towarzystwa na kawę i spacer.',
   mode: 'NOW',
+  category: 'WALK',
   startsAt: new Date().toISOString(),
   durationMinutes: 90,
   lat: 52.2151,

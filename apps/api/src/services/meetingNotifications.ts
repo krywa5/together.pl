@@ -7,6 +7,7 @@ import {
 } from '@together/shared';
 import type { AppDb } from '../db/index.js';
 import { users, meetingResponses, type MeetingRow } from '../db/schema.js';
+import { parseNotificationCategories } from '../lib/jwt.js';
 import {
   buildMeetingUpdatedEmail,
   buildNearbyMeetingEmail,
@@ -52,6 +53,14 @@ export async function notifyNearbyUsers(params: {
     const meetingCoords = { lat: meeting.lat, lng: meeting.lng };
 
     if (!isWithinRadiusKm(candidateCoords, meetingCoords, candidate.notificationRadiusKm)) {
+      continue;
+    }
+
+    const preferredCategories = parseNotificationCategories(candidate.notificationCategories);
+    if (
+      preferredCategories.length > 0 &&
+      !preferredCategories.includes(meeting.category)
+    ) {
       continue;
     }
 

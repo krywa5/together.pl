@@ -8,6 +8,7 @@ import {
   Paper,
   ScrollArea,
   SegmentedControl,
+  Select,
   Stack,
   Switch,
   Text,
@@ -16,7 +17,11 @@ import {
 import { IconBell, IconInfoCircle, IconMapPinPlus } from '@tabler/icons-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
-import type { MeetingMode } from '@together/shared';
+import {
+  MEETING_CATEGORY_LIST,
+  type MeetingCategory,
+  type MeetingMode,
+} from '@together/shared';
 import { useCurrentUser, useMeetings, useRespondToMeeting } from '../api/hooks';
 import { MeetingCard } from '../components/MeetingCard';
 import { MeetingsMap } from '../components/MeetingsMap';
@@ -27,6 +32,7 @@ export function ExplorePage() {
   const navigate = useNavigate();
   const { data: user } = useCurrentUser();
   const [filter, setFilter] = useState<FilterTab>('ALL');
+  const [categoryFilter, setCategoryFilter] = useState<MeetingCategory | null>(null);
   const [onlyWithinMyRadius, setOnlyWithinMyRadius] = useState(false);
 
   const hasHome = user?.homeLat !== null && user?.homeLng !== null && user !== null && user !== undefined;
@@ -35,6 +41,7 @@ export function ExplorePage() {
     mode: (filter === 'NOW' || filter === 'SCHEDULED' ? filter : undefined) as
       | MeetingMode
       | undefined,
+    category: categoryFilter ?? undefined,
     onlyArchived: filter === 'ARCHIVED' ? true : undefined,
     lat: onlyWithinMyRadius && hasHome ? (user.homeLat ?? undefined) : undefined,
     lng: onlyWithinMyRadius && hasHome ? (user.homeLng ?? undefined) : undefined,
@@ -151,15 +158,27 @@ export function ExplorePage() {
               ]}
             />
 
-            {hasHome && (
-              <Switch
+            <Group gap="sm" align="center" justify="space-between" wrap="wrap">
+              <Select
                 size="xs"
-                color="teal"
-                checked={onlyWithinMyRadius}
-                onChange={(e) => setOnlyWithinMyRadius(e.currentTarget.checked)}
-                label={`Pokaż tylko w moim promieniu (${user.notificationRadiusKm} km)`}
+                placeholder="Wszystkie kategorie"
+                clearable
+                w={185}
+                value={categoryFilter}
+                onChange={(v) => setCategoryFilter((v as MeetingCategory | null) || null)}
+                data={MEETING_CATEGORY_LIST.map((c) => ({ value: c.value, label: c.label }))}
               />
-            )}
+
+              {hasHome && (
+                <Switch
+                  size="xs"
+                  color="teal"
+                  checked={onlyWithinMyRadius}
+                  onChange={(e) => setOnlyWithinMyRadius(e.currentTarget.checked)}
+                  label={`Tylko w moim promieniu (${user.notificationRadiusKm} km)`}
+                />
+              )}
+            </Group>
 
             <ScrollArea style={{ flex: 1 }} offsetScrollbars>
               {isLoading ? (

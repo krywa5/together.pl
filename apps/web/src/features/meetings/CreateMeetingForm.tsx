@@ -7,6 +7,7 @@ import {
   Group,
   NumberInput,
   SegmentedControl,
+  Select,
   Stack,
   Switch,
   Text,
@@ -28,6 +29,7 @@ import {
   createMeetingSchema,
   formatDurationMinutes,
   MAX_MEETING_DURATION_MINUTES,
+  MEETING_CATEGORY_LIST,
   MIN_MEETING_DURATION_MINUTES,
   type CreateMeetingInput,
 } from '@together/shared';
@@ -101,6 +103,7 @@ export function CreateMeetingForm({
       title: initialValues?.title ?? '',
       description: initialValues?.description ?? '',
       mode: initialValues?.mode ?? 'NOW',
+      category: initialValues?.category ?? 'WALK',
       startsAt: initialValues?.startsAt ?? null,
       durationMinutes: initialValues?.durationMinutes ?? null,
       lat: initialValues?.lat ?? defaultLocation?.lat ?? 52.2297,
@@ -205,6 +208,21 @@ export function CreateMeetingForm({
           required
           error={errors.title?.message}
           {...register('title')}
+        />
+
+        <Controller
+          name="category"
+          control={control}
+          render={({ field }) => (
+            <Select
+              label="Kategoria spotkania"
+              data={MEETING_CATEGORY_LIST.map((c) => ({ value: c.value, label: c.label }))}
+              value={field.value}
+              onChange={(val) => field.onChange(val ?? 'OTHER')}
+              allowDeselect={false}
+              error={errors.category?.message}
+            />
+          )}
         />
 
         <Controller

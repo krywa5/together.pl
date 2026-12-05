@@ -13,6 +13,7 @@ import {
 import {
   formatDistanceKm,
   formatDurationMinutes,
+  MEETING_CATEGORY_META,
   type MeetingSummary,
 } from '@together/shared';
 
@@ -55,6 +56,7 @@ export function MeetingCard({
   const isFull = meeting.status === 'FULL';
   const isArchived = meeting.isArchived;
   const isAccepted = meeting.myDecision === 'ACCEPTED';
+  const categoryMeta = MEETING_CATEGORY_META[meeting.category];
   const capacityLabel =
     meeting.maxParticipants !== null
       ? `${meeting.acceptedCount}/${meeting.maxParticipants}`
@@ -107,6 +109,10 @@ export function MeetingCard({
                 {formatDistanceKm(meeting.distanceKm)}
               </Badge>
             )}
+
+            <Badge color={categoryMeta.color} variant="dot">
+              {categoryMeta.label}
+            </Badge>
 
             {meeting.durationMinutes !== null && (
               <Badge

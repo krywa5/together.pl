@@ -121,6 +121,7 @@ export function EditMeetingPage() {
                 title: meeting.title,
                 description: meeting.description,
                 mode: meeting.mode,
+                category: meeting.category,
                 startsAt: meeting.mode === 'SCHEDULED' ? meeting.startsAt : null,
                 durationMinutes: meeting.durationMinutes,
                 lat: meeting.lat,

@@ -9,6 +9,7 @@ const baseMeeting: MeetingSummary = {
   title: 'Spontaniczny spacer po Parku Łazienkowskim',
   description: 'Jestem już przy wejściu od ul. Belwederskiej, chętnie przejdę się i pogadam przy kawie!',
   mode: 'NOW',
+  category: 'WALK',
   startsAt: new Date().toISOString(),
   durationMinutes: 90,
   lat: 52.2151,

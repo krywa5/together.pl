@@ -3,6 +3,38 @@ import { z } from 'zod';
 export const meetingModeSchema = z.enum(['NOW', 'SCHEDULED']);
 export const meetingStatusSchema = z.enum(['OPEN', 'FULL', 'CANCELLED']);
 export const meetingDecisionSchema = z.enum(['ACCEPTED', 'REJECTED']);
+export const meetingCategorySchema = z.enum([
+  'WALK',
+  'COFFEE',
+  'SPORT',
+  'BOARD_GAMES',
+  'COWORKING',
+  'CULTURE',
+  'OTHER',
+]);
+
+export type MeetingCategory = z.infer<typeof meetingCategorySchema>;
+
+export const MEETING_CATEGORY_META: Record<
+  MeetingCategory,
+  { label: string; color: string }
+> = {
+  WALK: { label: 'Spacer', color: 'green' },
+  COFFEE: { label: 'Kawa / jedzenie', color: 'orange' },
+  SPORT: { label: 'Sport', color: 'blue' },
+  BOARD_GAMES: { label: 'Planszówki', color: 'violet' },
+  COWORKING: { label: 'Nauka / coworking', color: 'indigo' },
+  CULTURE: { label: 'Kino / kultura', color: 'pink' },
+  OTHER: { label: 'Inne', color: 'gray' },
+};
+
+export const MEETING_CATEGORY_LIST = Object.entries(MEETING_CATEGORY_META).map(
+  ([value, meta]) => ({
+    value: value as MeetingCategory,
+    label: meta.label,
+    color: meta.color,
+  }),
+);
 
 export const MIN_MEETING_DURATION_MINUTES = 15;
 export const MAX_MEETING_DURATION_MINUTES = 24 * 60; // 1440 min = 24h
@@ -49,6 +81,7 @@ export const createMeetingSchema = z
       .max(1000, 'Opis może mieć maksymalnie 1000 znaków')
       .default(''),
     mode: meetingModeSchema,
+    category: meetingCategorySchema.default('OTHER'),
     startsAt: z.string().datetime({ offset: true }).optional().nullable(),
     durationMinutes: z
       .number()
@@ -126,6 +159,7 @@ export const meetingSummarySchema = z.object({
   title: z.string(),
   description: z.string(),
   mode: meetingModeSchema,
+  category: meetingCategorySchema,
   startsAt: z.string(),
   durationMinutes: z.number().int().nullable(),
   lat: z.number(),
@@ -151,6 +185,7 @@ export const listMeetingsQuerySchema = z.object({
   lng: z.coerce.number().min(-180).max(180).optional(),
   radiusKm: z.coerce.number().min(0).max(100).optional(),
   mode: meetingModeSchema.optional(),
+  category: meetingCategorySchema.optional(),
   includeRejected: z
     .union([z.literal('true'), z.literal('false')])
     .transform((v) => v === 'true')
