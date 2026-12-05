@@ -74,6 +74,14 @@ const DURATION_PRESETS = [
   { minutes: 240, label: '4 godz.' },
 ];
 
+const AGE_RANGE_PRESETS: Array<{ label: string; min: number | null; max: number | null }> = [
+  { label: 'Dla każdego', min: null, max: null },
+  { label: '18–25', min: 18, max: 25 },
+  { label: '20–30', min: 20, max: 30 },
+  { label: '25–35', min: 25, max: 35 },
+  { label: '30+', min: 30, max: null },
+];
+
 export function CreateMeetingForm({
   defaultLocation = null,
   initialValues,
@@ -110,6 +118,8 @@ export function CreateMeetingForm({
       lng: initialValues?.lng ?? defaultLocation?.lng ?? 21.0122,
       locationName: initialValues?.locationName ?? defaultLocation?.label ?? '',
       maxParticipants: initialValues?.maxParticipants ?? null,
+      ageMin: initialValues?.ageMin ?? null,
+      ageMax: initialValues?.ageMax ?? null,
     },
   });
 
@@ -117,6 +127,8 @@ export function CreateMeetingForm({
   const lat = watch('lat');
   const lng = watch('lng');
   const locationName = watch('locationName');
+  const ageMin = watch('ageMin');
+  const ageMax = watch('ageMax');
 
   const selectedLocation: SelectedLocation = {
     lat,
@@ -324,6 +336,82 @@ export function CreateMeetingForm({
             />
           )}
         </Box>
+
+        <Stack gap="xs">
+          <Text size="sm" fw={600}>
+            Sugerowany przedział wiekowy (opcjonalnie)
+          </Text>
+          <Group gap={6}>
+            {AGE_RANGE_PRESETS.map((preset) => {
+              const isSelected = (ageMin ?? null) === preset.min && (ageMax ?? null) === preset.max;
+              return (
+                <Button
+                  key={preset.label}
+                  type="button"
+                  size="compact-xs"
+                  variant={isSelected ? 'filled' : 'light'}
+                  color="teal"
+                  onClick={() => {
+                    setValue('ageMin', preset.min, { shouldValidate: true });
+                    setValue('ageMax', preset.max, { shouldValidate: true });
+                  }}
+                >
+                  {preset.label}
+                </Button>
+              );
+            })}
+          </Group>
+          <Group grow align="flex-start">
+            <Controller
+              name="ageMin"
+              control={control}
+              render={({ field }) => (
+                <NumberInput
+                  label="Wiek od"
+                  placeholder="np. 18"
+                  min={13}
+                  max={99}
+                  allowDecimal={false}
+                  clampBehavior="none"
+                  value={field.value ?? ''}
+                  onChange={(val) => {
+                    if (val === '' || val === null || val === undefined) {
+                      field.onChange(null);
+                      return;
+                    }
+                    const parsed = typeof val === 'number' ? val : Number(val);
+                    field.onChange(Number.isNaN(parsed) ? null : parsed);
+                  }}
+                  error={errors.ageMin?.message}
+                />
+              )}
+            />
+            <Controller
+              name="ageMax"
+              control={control}
+              render={({ field }) => (
+                <NumberInput
+                  label="Wiek do"
+                  placeholder="np. 30"
+                  min={13}
+                  max={99}
+                  allowDecimal={false}
+                  clampBehavior="none"
+                  value={field.value ?? ''}
+                  onChange={(val) => {
+                    if (val === '' || val === null || val === undefined) {
+                      field.onChange(null);
+                      return;
+                    }
+                    const parsed = typeof val === 'number' ? val : Number(val);
+                    field.onChange(Number.isNaN(parsed) ? null : parsed);
+                  }}
+                  error={errors.ageMax?.message}
+                />
+              )}
+            />
+          </Group>
+        </Stack>
 
         <Stack gap="xs">
           <Switch

@@ -61,6 +61,8 @@ export const meetings = sqliteTable(
     lng: real('lng').notNull(),
     locationName: text('location_name').notNull(),
     maxParticipants: integer('max_participants'),
+    ageMin: integer('age_min'),
+    ageMax: integer('age_max'),
     status: text('status', { enum: ['OPEN', 'FULL', 'CANCELLED'] })
       .notNull()
       .default('OPEN'),

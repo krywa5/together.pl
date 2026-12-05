@@ -462,6 +462,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       lng: row.meeting.lng,
       locationName: row.meeting.locationName,
       maxParticipants: row.meeting.maxParticipants ?? null,
+      ageMin: row.meeting.ageMin ?? null,
+      ageMax: row.meeting.ageMax ?? null,
       acceptedCount: participants.length,
       status: row.meeting.status,
       isArchived: isMeetingArchived(row.meeting),
@@ -584,6 +586,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         lng: row.meeting.lng,
         locationName: row.meeting.locationName,
         maxParticipants: row.meeting.maxParticipants ?? null,
+        ageMin: row.meeting.ageMin ?? null,
+        ageMax: row.meeting.ageMax ?? null,
         acceptedCount: acceptedCountMap.get(row.meeting.id) ?? 0,
         status: row.meeting.status,
         isArchived: archived,
@@ -647,6 +651,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       lng: body.lng,
       locationName: body.locationName,
       maxParticipants: body.maxParticipants ?? null,
+      ageMin: body.ageMin ?? null,
+      ageMax: body.ageMax ?? null,
       status: 'OPEN' as const,
       createdAt: now,
     };
@@ -1061,6 +1067,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
       lng: body.lng,
       locationName: body.locationName,
       maxParticipants: nextMaxParticipants,
+      ageMin: body.ageMin ?? null,
+      ageMax: body.ageMax ?? null,
       status: nextStatus,
     };
 
@@ -1077,6 +1085,8 @@ export function createMeetingsRouter(options: MeetingsRouterOptions = {}) {
         lng: updatedMeeting.lng,
         locationName: updatedMeeting.locationName,
         maxParticipants: updatedMeeting.maxParticipants,
+        ageMin: updatedMeeting.ageMin,
+        ageMax: updatedMeeting.ageMax,
         status: updatedMeeting.status,
       })
       .where(eq(meetings.id, id));

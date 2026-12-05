@@ -128,6 +128,8 @@ export function EditMeetingPage() {
                 lng: meeting.lng,
                 locationName: meeting.locationName,
                 maxParticipants: meeting.maxParticipants,
+                ageMin: meeting.ageMin,
+                ageMax: meeting.ageMax,
               }}
               onSubmit={handleSubmit}
               isSubmitting={updateMeeting.isPending}

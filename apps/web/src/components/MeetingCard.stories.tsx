@@ -16,6 +16,8 @@ const baseMeeting: MeetingSummary = {
   lng: 21.0352,
   locationName: 'Park Łazienkowski, Warszawa',
   maxParticipants: 2,
+  ageMin: 20,
+  ageMax: 30,
   acceptedCount: 1,
   status: 'OPEN',
   isArchived: false,

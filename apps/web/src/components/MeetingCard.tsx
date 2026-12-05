@@ -12,6 +12,7 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import {
+  formatAgeRange,
   formatDistanceKm,
   formatDurationMinutes,
   MEETING_CATEGORY_META,
@@ -60,6 +61,7 @@ export function MeetingCard({
   const isArchived = meeting.isArchived;
   const isAccepted = meeting.myDecision === 'ACCEPTED';
   const categoryMeta = MEETING_CATEGORY_META[meeting.category];
+  const ageRangeLabel = formatAgeRange(meeting.ageMin, meeting.ageMax);
   const capacityLabel =
     meeting.maxParticipants !== null
       ? `${meeting.acceptedCount}/${meeting.maxParticipants}`
@@ -126,6 +128,12 @@ export function MeetingCard({
                 leftSection={<IconClock size={12} />}
               >
                 {formatDurationMinutes(meeting.durationMinutes)}
+              </Badge>
+            )}
+
+            {ageRangeLabel && (
+              <Badge color="cyan" variant="light">
+                Wiek: {ageRangeLabel}
               </Badge>
             )}
 

@@ -39,6 +39,7 @@ import {
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { notifications } from '@mantine/notifications';
 import {
+  formatAgeRange,
   formatDistanceKm,
   formatDurationMinutes,
   MEETING_CATEGORY_META,
@@ -289,6 +290,12 @@ export function MeetingDetailsPage() {
                     leftSection={<IconClock size={15} />}
                   >
                     Czas trwania: {formatDurationMinutes(meeting.durationMinutes)}
+                  </Badge>
+                )}
+
+                {formatAgeRange(meeting.ageMin, meeting.ageMax) && (
+                  <Badge color="cyan" variant="light" size="lg">
+                    Wiek: {formatAgeRange(meeting.ageMin, meeting.ageMax)}
                   </Badge>
                 )}
 

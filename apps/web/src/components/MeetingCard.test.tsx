@@ -19,6 +19,8 @@ const sampleMeeting: MeetingSummary = {
   lng: 21.0352,
   locationName: 'Park Łazienkowski',
   maxParticipants: 2,
+  ageMin: null,
+  ageMax: null,
   acceptedCount: 1,
   status: 'OPEN',
   isArchived: false,

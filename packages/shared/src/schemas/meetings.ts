@@ -68,6 +68,22 @@ export function formatDurationMinutes(minutes: number): string {
   return `${hours} godz. ${mins} min`;
 }
 
+export function formatAgeRange(
+  ageMin: number | null | undefined,
+  ageMax: number | null | undefined,
+): string | null {
+  if (ageMin != null && ageMax != null) {
+    return `${ageMin}–${ageMax} lat`;
+  }
+  if (ageMin != null) {
+    return `${ageMin}+ lat`;
+  }
+  if (ageMax != null) {
+    return `do ${ageMax} lat`;
+  }
+  return null;
+}
+
 export const createMeetingSchema = z
   .object({
     title: z
@@ -107,6 +123,20 @@ export const createMeetingSchema = z
       .max(50, 'Maksymalny limit to 50 osób')
       .nullable()
       .optional(),
+    ageMin: z
+      .number()
+      .int('Wiek musi być liczbą całkowitą')
+      .min(13, 'Minimalny wiek to 13 lat')
+      .max(99, 'Maksymalny wiek to 99 lat')
+      .nullable()
+      .optional(),
+    ageMax: z
+      .number()
+      .int('Wiek musi być liczbą całkowitą')
+      .min(13, 'Minimalny wiek to 13 lat')
+      .max(99, 'Maksymalny wiek to 99 lat')
+      .nullable()
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.mode === 'SCHEDULED' && !data.startsAt) {
@@ -114,6 +144,19 @@ export const createMeetingSchema = z
         code: z.ZodIssueCode.custom,
         message: 'Wybierz datę i godzinę planowanego spotkania',
         path: ['startsAt'],
+      });
+    }
+    if (
+      data.ageMin !== undefined &&
+      data.ageMin !== null &&
+      data.ageMax !== undefined &&
+      data.ageMax !== null &&
+      data.ageMin > data.ageMax
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Górna granica wieku nie może być niższa niż dolna',
+        path: ['ageMax'],
       });
     }
   });
@@ -170,6 +213,8 @@ export const meetingSummarySchema = z.object({
   lng: z.number(),
   locationName: z.string(),
   maxParticipants: z.number().int().nullable(),
+  ageMin: z.number().int().nullable(),
+  ageMax: z.number().int().nullable(),
   acceptedCount: z.number().int(),
   status: meetingStatusSchema,
   isArchived: z.boolean(),
