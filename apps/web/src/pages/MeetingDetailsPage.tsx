@@ -7,20 +7,25 @@ import {
   Divider,
   Group,
   Loader,
+  Menu,
   Stack,
   Text,
   Title,
 } from '@mantine/core';
 import {
   IconArrowLeft,
+  IconBrandGoogle,
   IconCalendarEvent,
+  IconCalendarPlus,
   IconCheck,
   IconClock,
+  IconDownload,
   IconEdit,
   IconFlame,
   IconHistory,
   IconLogout2,
   IconMapPin,
+  IconShare,
   IconTrash,
   IconUsers,
   IconX,
@@ -43,6 +48,7 @@ import {
 import { MeetingsMap } from '../components/MeetingsMap';
 import { UserAvatar } from '../components/UserAvatar';
 import { MeetingCommentsSection } from '../features/meetings/MeetingCommentsSection';
+import { buildGoogleCalendarUrl, downloadIcsFile } from '../lib/calendar';
 
 export function MeetingDetailsPage() {
   const { meetingId } = useParams({ from: '/meetings/$meetingId' });
@@ -134,10 +140,32 @@ export function MeetingDetailsPage() {
     timeStyle: 'short',
   }).format(new Date(meeting.startsAt));
 
+  const meetingUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/meetings/${meeting.id}`
+      : `/meetings/${meeting.id}`;
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(meetingUrl);
+      notifications.show({
+        title: 'Skopiowano link',
+        message: 'Możesz teraz udostępnić link do spotkania znajomym.',
+        color: 'teal',
+      });
+    } catch {
+      notifications.show({
+        title: 'Nie udało się skopiować linku',
+        message: meetingUrl,
+        color: 'yellow',
+      });
+    }
+  };
+
   return (
     <Container size="md" py="sm">
       <Stack gap="md">
-        <Group>
+        <Group justify="space-between" wrap="wrap">
           <Button
             component={Link}
             to="/"
@@ -147,6 +175,50 @@ export function MeetingDetailsPage() {
           >
             Wróć do mapy spotkań
           </Button>
+
+          <Group gap="xs">
+            <Button
+              variant="light"
+              color="teal"
+              size="xs"
+              leftSection={<IconShare size={15} />}
+              onClick={() => void handleCopyLink()}
+            >
+              Kopiuj link
+            </Button>
+
+            {!meeting.isArchived && meeting.status !== 'CANCELLED' && (
+              <Menu shadow="md" width={210} position="bottom-end">
+                <Menu.Target>
+                  <Button
+                    variant="light"
+                    color="blue"
+                    size="xs"
+                    leftSection={<IconCalendarPlus size={15} />}
+                  >
+                    Dodaj do kalendarza
+                  </Button>
+                </Menu.Target>
+                <Menu.Dropdown>
+                  <Menu.Item
+                    leftSection={<IconBrandGoogle size={15} />}
+                    component="a"
+                    href={buildGoogleCalendarUrl(meeting, meetingUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Google Calendar
+                  </Menu.Item>
+                  <Menu.Item
+                    leftSection={<IconDownload size={15} />}
+                    onClick={() => downloadIcsFile(meeting, meetingUrl)}
+                  >
+                    Pobierz plik .ics
+                  </Menu.Item>
+                </Menu.Dropdown>
+              </Menu>
+            )}
+          </Group>
         </Group>
 
         <Card padding="xl" shadow="sm">
